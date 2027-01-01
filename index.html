@@ -669,6 +669,33 @@
     }
     input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
     input[type="color"]::-webkit-color-swatch { border: none; border-radius: 8px; }
+
+    /* Indicador de nube y modal de inicio de sesión */
+    @keyframes cloudPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .cloud-syncing-pulse {
+      animation: cloudPulse 1.1s ease-in-out infinite;
+    }
+
+    #cloud-auth-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 105;
+      background: rgba(34, 24, 18, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #cloud-auth-modal.open {
+      display: flex;
+    }
   </style>
 </head>
 <body>
@@ -709,15 +736,22 @@
         </div>
       </div>
 
-      <!-- Selector rápido Baldas / Casillas + Añadir fila -->
+      <!-- Selector rápido Baldas / Casillas + Estado Nube + Añadir fila -->
       <div class="mt-2.5 flex items-center justify-between gap-2 px-1">
         <div class="inline-flex bg-white/75 backdrop-blur-md p-1 rounded-2xl border border-white/60 shadow-sm">
           <button id="btn-mode-shelves" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition bg-ink text-cream shadow-sm">Baldas</button>
           <button id="btn-mode-cubes" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition text-muted">Casillas</button>
         </div>
-        <button id="btn-quick-add-row" type="button" class="px-3 py-1.5 rounded-2xl bg-white/75 backdrop-blur-md border border-white/60 text-xs font-bold text-ink shadow-sm active:scale-95 transition">
-          + Fila
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-cloud-status" type="button" aria-label="Estado de sincronización en la nube"
+            class="px-2.5 py-1.5 rounded-2xl bg-white/80 backdrop-blur-md border border-white/60 text-[11px] font-bold text-ink shadow-sm active:scale-95 transition flex items-center gap-1.5">
+            <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-stone-400 shrink-0"></span>
+            <span id="cloud-status-label">Local</span>
+          </button>
+          <button id="btn-quick-add-row" type="button" class="px-3 py-1.5 rounded-2xl bg-white/75 backdrop-blur-md border border-white/60 text-xs font-bold text-ink shadow-sm active:scale-95 transition">
+            + Fila
+          </button>
+        </div>
       </div>
 
       <!-- Banner activo en modo Ordenar -->
@@ -1396,21 +1430,120 @@
     </div>
   </div>
 
+  <!-- PANEL 6: ESTADO DE NUBE Y CUENTA -->
+  <div id="sheet-cloud" class="sheet-backdrop">
+    <div class="sheet-panel px-4 pt-3 safe-bottom space-y-4">
+      <div class="w-10 h-1 bg-black/15 rounded-full mx-auto"></div>
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-serif text-xl font-bold text-ink">Sincronización en la nube</h2>
+          <p class="text-[11px] text-muted">Tu estantería siempre a salvo entre iPhone y ordenador</p>
+        </div>
+        <button type="button" class="btn-close-sheet w-9 h-9 rounded-full bg-white border border-black/10 text-ink font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-black/10 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">Estado</span>
+          <span id="cloud-sheet-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-stone-100 text-stone-700">Modo local</span>
+        </div>
+        <p id="cloud-sheet-email" class="text-xs font-semibold text-ink hidden"></p>
+        <p id="cloud-sheet-detail" class="text-xs text-muted leading-relaxed">
+          Cuando añadas tus claves de Firebase en el código, tus libros y fotos se sincronizarán automáticamente.
+        </p>
+        <p id="cloud-sheet-last-sync" class="text-[11px] font-medium text-muted hidden"></p>
+
+        <div id="cloud-sheet-actions-signed-in" class="hidden grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-cloud-sync-now" type="button" class="py-2.5 rounded-xl bg-ink text-cream text-xs font-bold active:scale-95 transition">
+            Sincronizar ahora
+          </button>
+          <button id="btn-cloud-logout" type="button" class="py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold active:scale-95 transition">
+            Cerrar sesión
+          </button>
+        </div>
+
+        <div id="cloud-sheet-actions-signed-out" class="hidden pt-1">
+          <button id="btn-cloud-open-login" type="button" class="w-full py-2.5 rounded-xl bg-ink text-cream text-xs font-bold active:scale-95 transition">
+            Iniciar sesión en la nube
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE INICIO DE SESIÓN EN LA NUBE (FIREBASE AUTH) -->
+  <div id="cloud-auth-modal" role="dialog" aria-modal="true" aria-labelledby="cloud-auth-title">
+    <div class="w-full max-w-sm bg-cream rounded-3xl p-5 shadow-2xl border border-white/70 space-y-4">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-2xl bg-blush border border-berry/20 mx-auto flex items-center justify-center text-2xl shadow-sm">📚</div>
+        <h2 id="cloud-auth-title" class="font-serif text-2xl font-bold text-ink">Mi Estantería</h2>
+        <p class="text-xs text-muted">Inicia sesión una sola vez para guardar y sincronizar tus libros en tu iPhone y ordenador.</p>
+      </div>
+
+      <form id="cloud-login-form" class="space-y-3">
+        <div>
+          <label for="cloud-login-email" class="block text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Correo electrónico</label>
+          <input id="cloud-login-email" type="email" autocomplete="email" required placeholder="tu@correo.com"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-berry/30" />
+        </div>
+        <div>
+          <label for="cloud-login-password" class="block text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Contraseña</label>
+          <div class="relative">
+            <input id="cloud-login-password" type="password" autocomplete="current-password" required placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 pr-11 rounded-xl bg-white border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-berry/30" />
+            <button id="btn-toggle-pass-vis" type="button" aria-label="Mostrar u ocultar contraseña"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted px-1.5 py-1">
+              Ver
+            </button>
+          </div>
+        </div>
+
+        <p id="cloud-login-error" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+
+        <button id="btn-cloud-login-submit" type="submit"
+          class="w-full py-3 rounded-2xl bg-ink text-cream text-sm font-bold shadow-md active:scale-[0.99] transition">
+          Entrar a mi estantería
+        </button>
+      </form>
+
+      <button id="btn-auth-local-only" type="button"
+        class="w-full py-1.5 text-[11px] font-semibold text-muted hover:text-ink transition">
+        Usar solo en este dispositivo por ahora
+      </button>
+    </div>
+  </div>
+
   <script>
     (() => {
       'use strict';
+
+      // =========================================================================
+      // CONFIGURACIÓN DE FIREBASE (CONECTADA A TU PROYECTO mi-libreria-1fc9e)
+      // =========================================================================
+      const USER_FIREBASE_CONFIG = {
+        apiKey: 'AIzaSyB3Id7_pEscB-8ZWvICv7PrXixb5HDSpjc',
+        authDomain: 'mi-libreria-1fc9e.firebaseapp.com',
+        projectId: 'mi-libreria-1fc9e',
+        storageBucket: 'mi-libreria-1fc9e.firebasestorage.app',
+        messagingSenderId: '453039969726',
+        appId: '1:453039969726:web:fb17f9ca15ccf2af9655ef',
+        measurementId: 'G-96DPS830E3'
+      };
 
       // ---------- 1. CONSTANTES Y PLANTILLAS ----------
       const DB_NAME = 'mi-estanteria-db';
       const DB_VERSION = 1;
       const DB_STORE = 'state';
       const STATE_KEY = 'app-state-v2';
-
-      const MIN_ITEM_GAP = 2;
-      const DEFAULT_PACK_GAP = 6;
+      const CLOUD_META_KEY = 'cloud-sync-meta-v1';
+      const CLOUD_IMG_PREFIX = 'cloud-img:';
+      const CLOUD_IMG_MAX_BYTES = 850000;
+      const CLIENT_ID = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+      const MIN_ITEM_GAP = 4;
+      const DEFAULT_PACK_GAP = 10;
 
       const PATTERNS = [
-        { id: 'none', name: 'Ninguno' },
+        { id: 'none', name: 'Sin fondo' },
         { id: 'solid', name: 'Liso' },
         { id: 'vichy', name: 'Vichy' },
         { id: 'dots', name: 'Topitos' },
@@ -1422,7 +1555,7 @@
       const SHELF_TEMPLATES = [
         {
           id: 'blush',
-          name: 'Sakura',
+          name: 'Sakura Rosa',
           layoutMode: 'shelves',
           cubeCols: 2,
           shelvesCount: 3,
@@ -1434,104 +1567,94 @@
             bgOverlayOpacity: 0.08,
             shelfColor: '#FFF0F4',
             cubeBgColor: '#FFFFFF',
-            cubeBgOpacity: 0.24,
+            cubeBgOpacity: 0.22,
             pattern: 'none',
             patternColor: '#F0BACB'
           }
         },
         {
-          id: 'warm',
-          name: 'Madera',
-          layoutMode: 'cubes',
+          id: 'cream-wood',
+          name: 'Crema y Madera',
+          layoutMode: 'shelves',
           cubeCols: 2,
-          shelvesCount: 2,
+          shelvesCount: 3,
           style: {
-            bgColor: '#EFE4D6',
+            bgColor: '#F3EAE0',
             bgImage: '',
             bgBlur: 0,
             bgOverlayColor: '#FFFFFF',
             bgOverlayOpacity: 0.05,
-            shelfColor: '#D4B596',
-            cubeBgColor: '#FAF5EE',
-            cubeBgOpacity: 0.65,
+            shelfColor: '#DFC3A3',
+            cubeBgColor: '#FFFDF9',
+            cubeBgOpacity: 0.35,
             pattern: 'wood',
-            patternColor: '#C49A74'
+            patternColor: '#C5A27D'
           }
         },
         {
-          id: 'sage',
-          name: 'Matcha',
-          layoutMode: 'shelves',
+          id: 'matcha-cubes',
+          name: 'Matcha Casillas',
+          layoutMode: 'cubes',
           cubeCols: 2,
           shelvesCount: 3,
           style: {
-            bgColor: '#DFE9DF',
+            bgColor: '#DCE5D7',
             bgImage: '',
             bgBlur: 0,
             bgOverlayColor: '#FFFFFF',
-            bgOverlayOpacity: 0.06,
-            shelfColor: '#F4F8F2',
+            bgOverlayOpacity: 0.05,
+            shelfColor: '#F5F7F2',
             cubeBgColor: '#FFFFFF',
             cubeBgOpacity: 0.42,
             pattern: 'vichy',
-            patternColor: '#A3BE9F'
+            patternColor: '#B8CAAE'
           }
         },
         {
-          id: 'midnight',
-          name: 'Café',
+          id: 'cozy-night',
+          name: 'Noche Terrazzo',
           layoutMode: 'shelves',
           cubeCols: 2,
           shelvesCount: 3,
           style: {
-            bgColor: '#3E3028',
+            bgColor: '#3A3238',
             bgImage: '',
             bgBlur: 0,
             bgOverlayColor: '#000000',
             bgOverlayOpacity: 0.08,
-            shelfColor: '#8B6851',
-            cubeBgColor: '#5B4639',
-            cubeBgOpacity: 0.45,
-            pattern: 'dots',
-            patternColor: '#A6826A'
+            shelfColor: '#D6B8A2',
+            cubeBgColor: '#2B2429',
+            cubeBgOpacity: 0.35,
+            pattern: 'terrazzo',
+            patternColor: '#C7A295'
           }
         }
       ];
 
-      // ---------- 2. ESTADO EN MEMORIA ----------
-      let dbInstance = null;
-      let memoryFallbackState = null;
+      // ---------- 2. ESTADO DE LA APLICACIÓN ----------
+      let appState = null;
+      let dbPromise = null;
+      const memoryFallbackStore = {};
       let dbSaveChain = Promise.resolve();
       let saveDebounceTimer = null;
       let toastTimer = null;
       let lastLimitToastAt = 0;
 
-      let appState = null;
       let isReorderMode = false;
       let isRotateMode = false;
-      let selectedTemplateId = 'blush';
-      let pendingImportData = null;
-
-      let addItemKind = 'book';
-      let googleMode = 'spine';
-      let editingBookId = null;
-      let editingParentStackId = null;
-      let addingToStackId = null;
-      let selectedStackExistingIds = [];
-      let newStackAlign = 'stagger';
-
       let activeDetailBookId = null;
       let activeDetailParentStackId = null;
       let activeStackId = null;
       let expandedStackBookId = null;
-
-      let objDraft = {
-        flipX: false,
-        hasShadow: true,
-        height: 100,
-        tiltDeg: 0,
-        aspect: 1
-      };
+      let editingBookId = null;
+      let editingParentStackId = null;
+      let addingToStackId = null;
+      let addItemKind = 'book';
+      let googleMode = 'spine';
+      let newStackAlign = 'stagger';
+      let selectedStackExistingIds = [];
+      let selectedTemplateId = SHELF_TEMPLATES[0].id;
+      let pendingImportData = null;
 
       const cropState = {
         img: null,
@@ -1550,11 +1673,19 @@
         pinchStartZoom: 1
       };
 
+      let objDraft = {
+        flipX: false,
+        hasShadow: true,
+        height: 100,
+        tiltDeg: 0,
+        aspect: 1
+      };
+
       const cropperState = {
         img: null,
         ratio: 'free',
         imgRect: { left: 0, top: 0, width: 100, height: 100 },
-        box: { x: 10, y: 10, w: 80, h: 80 },
+        box: { x: 0, y: 0, w: 100, h: 100 },
         dragMode: null,
         startX: 0,
         startY: 0,
@@ -1568,138 +1699,169 @@
         parentStackId: null,
         dragItem: null,
         sourceEl: null,
-        grabOffsetX: 20,
+        grabOffsetX: 0,
         grabOffsetRatio: 0.5,
         startX: 0,
         startY: 0,
         lastX: 0,
         lastY: 0,
+        longPressTimer: null,
+        autoScrollRaf: null,
         targetShelfIndex: 0,
         targetLogicalX: 0,
-        dropAction: null,
-        longPressTimer: null,
-        autoScrollRaf: null
+        dropAction: null
       };
 
       const rotateState = {
         selectedId: null,
         dragging: false,
         fromKnob: false,
-        useHorizontalFallback: false,
+        startTilt: 0,
+        startX: 0,
         centerX: 0,
         centerY: 0,
-        startX: 0,
         startPointerAngle: 0,
-        startTilt: 0,
-        lastSnappedAngle: null,
+        useHorizontalFallback: false,
         blocked: false,
-        snapped: false
+        snapped: false,
+        lastSnappedAngle: null
       };
 
-      // ---------- 3. UTILIDADES ----------
+      // Caché en memoria de imágenes por hash y estado de sincronización en la nube
+      const imageCache = new Map();
+      const cloud = {
+        mode: 'unconfigured', // 'unconfigured' | 'email' | 'sandbox'
+        appId: typeof __app_id !== 'undefined' ? __app_id : 'mi-estanteria',
+        ready: false,
+        auth: null,
+        db: null,
+        fsApi: null,
+        authApi: null,
+        user: null,
+        unsubSnapshot: null,
+        applyingRemote: false,
+        syncing: false,
+        pendingSync: false,
+        localUpdatedAt: 0,
+        lastSyncedAt: 0,
+        syncTimer: null,
+        syncChain: Promise.resolve(),
+        uploadedImageIds: new Set(),
+        prevUsedImageIds: new Set(),
+        status: 'local', // 'local' | 'signed-out' | 'connecting' | 'syncing' | 'synced' | 'offline' | 'error'
+        lastError: ''
+      };
+
+      // ---------- 3. UTILIDADES GENERALES ----------
       function escapeHtml(str) {
-        return String(str || '').replace(/[&<>"']/g, ch => ({
-          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[ch]));
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
       }
 
-      function showToast(msg) {
-        const el = document.getElementById('toast');
-        if (!el) return;
-        el.textContent = msg;
-        el.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
-      }
-
-      function showLimitToast(msg) {
-        const now = Date.now();
-        if (now - lastLimitToastAt < 1400) return;
-        lastLimitToastAt = now;
-        showToast(msg);
+      function cloneDeep(obj) {
+        try {
+          if (typeof structuredClone === 'function') return structuredClone(obj);
+        } catch (err) {}
+        return JSON.parse(JSON.stringify(obj));
       }
 
       function hexToRgba(hex, alpha = 1) {
-        const clean = String(hex || '#FFFFFF').replace('#', '');
-        const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean.padEnd(6, '0');
+        const clean = String(hex || '#FFFFFF').replace('#', '').trim();
+        const full = clean.length === 3
+          ? clean.split('').map(c => c + c).join('')
+          : clean.padEnd(6, 'F').slice(0, 6);
         const num = parseInt(full, 16);
-        const r = (num >> 16) & 255;
-        const g = (num >> 8) & 255;
-        const b = num & 255;
+        const r = Number.isFinite(num) ? (num >> 16) & 255 : 255;
+        const g = Number.isFinite(num) ? (num >> 8) & 255 : 255;
+        const b = Number.isFinite(num) ? num & 255 : 255;
         const a = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1;
         return `rgba(${r}, ${g}, ${b}, ${a})`;
       }
 
       function darkenHex(hex, amount = 14) {
-        const clean = String(hex || '#fff0f4').replace('#', '');
-        const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean.padEnd(6, '0');
+        const clean = String(hex || '#FFF0F4').replace('#', '').trim();
+        const full = clean.length === 3
+          ? clean.split('').map(c => c + c).join('')
+          : clean.padEnd(6, 'F').slice(0, 6);
         const num = parseInt(full, 16);
-        const r = Math.max(0, Math.min(255, ((num >> 16) & 255) - amount));
-        const g = Math.max(0, Math.min(255, ((num >> 8) & 255) - amount));
-        const b = Math.max(0, Math.min(255, (num & 255) - amount));
-        return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+        if (!Number.isFinite(num)) return '#E8D6DC';
+        const r = Math.max(0, ((num >> 16) & 255) - amount);
+        const g = Math.max(0, ((num >> 8) & 255) - amount);
+        const b = Math.max(0, (num & 255) - amount);
+        return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
       }
 
-      function cloneDeep(obj) {
-        return JSON.parse(JSON.stringify(obj));
-      }
-
-      function openSheet(id) {
-        const el = document.getElementById(id);
+      function showToast(msg) {
+        const el = document.getElementById('toast');
         if (!el) return;
-        if (isRotateMode) setRotateMode(false);
-        document.querySelectorAll('.sheet-backdrop.open').forEach(s => {
-          if (s.id !== id) s.classList.remove('open');
-        });
-        el.classList.add('open');
+        el.textContent = String(msg || '');
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('show');
+        }, 2300);
+      }
+
+      function showLimitToast(msg) {
+        const now = Date.now();
+        if (now - lastLimitToastAt < 900) return;
+        lastLimitToastAt = now;
+        showToast(msg);
       }
 
       function closeAllSheets() {
-        document.querySelectorAll('.sheet-backdrop.open').forEach(s => s.classList.remove('open'));
-        const mp = document.getElementById('manual-paste-box');
-        if (mp) mp.classList.add('hidden');
+        document.querySelectorAll('.sheet-backdrop.open').forEach(el => el.classList.remove('open'));
       }
 
-      // ---------- 4. PERSISTENCIA (INDEXEDDB CON RESPALDO EN MEMORIA) ----------
+      function openSheet(id) {
+        closeAllSheets();
+        if (isRotateMode) clearRotateSelection();
+        const target = document.getElementById(id);
+        if (target) target.classList.add('open');
+      }
+
+      // ---------- 4. ALMACENAMIENTO LOCAL (INDEXEDDB + RESPALDO EN MEMORIA) ----------
       function openDB() {
-        return new Promise((resolve, reject) => {
-          if (dbInstance) { resolve(dbInstance); return; }
-          if (!('indexedDB' in window)) { reject(new Error('IndexedDB unavailable')); return; }
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve, reject) => {
           try {
             const req = indexedDB.open(DB_NAME, DB_VERSION);
-            req.onupgradeneeded = (e) => {
-              const db = e.target.result;
+            req.onupgradeneeded = () => {
+              const db = req.result;
               if (!db.objectStoreNames.contains(DB_STORE)) {
                 db.createObjectStore(DB_STORE);
               }
             };
-            req.onsuccess = (e) => {
-              dbInstance = e.target.result;
-              resolve(dbInstance);
-            };
-            req.onerror = () => reject(req.error || new Error('IndexedDB open error'));
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => { dbPromise = null; reject(req.error); };
           } catch (err) {
+            dbPromise = null;
             reject(err);
           }
         });
+        return dbPromise;
       }
 
       async function dbGet(key) {
         try {
           const db = await openDB();
-          return await new Promise((resolve, reject) => {
+          const val = await new Promise((resolve, reject) => {
             const tx = db.transaction(DB_STORE, 'readonly');
             const req = tx.objectStore(DB_STORE).get(key);
-            req.onsuccess = () => resolve(req.result || null);
+            req.onsuccess = () => resolve(req.result);
             req.onerror = () => reject(req.error);
           });
-        } catch (err) {
-          return memoryFallbackState;
-        }
+          if (val !== undefined) return val;
+        } catch (err) {}
+        return Object.prototype.hasOwnProperty.call(memoryFallbackStore, key) ? memoryFallbackStore[key] : null;
       }
 
       async function dbSet(key, val) {
-        memoryFallbackState = val;
+        memoryFallbackStore[key] = val;
         try {
           const db = await openDB();
           await new Promise((resolve, reject) => {
@@ -1713,11 +1875,30 @@
         }
       }
 
-      function saveStateToDB(state) {
+      function saveStateToDB(state, options = {}) {
+        const skipCloud = Boolean(options.skipCloud);
+        if (!skipCloud) {
+          cloud.localUpdatedAt = Date.now();
+          state.updatedAt = cloud.localUpdatedAt;
+          if (cloud.mode !== 'unconfigured') {
+            cloud.pendingSync = true;
+          }
+        }
         const snapshot = cloneDeep(state);
+        const metaSnap = {
+          pendingSync: cloud.pendingSync,
+          localUpdatedAt: cloud.localUpdatedAt
+        };
         dbSaveChain = dbSaveChain
-          .then(() => dbSet(STATE_KEY, snapshot))
+          .then(async () => {
+            await dbSet(STATE_KEY, snapshot);
+            await dbSet(CLOUD_META_KEY, metaSnap);
+          })
           .catch(() => {});
+
+        if (!skipCloud && cloud.ready && cloud.user && !cloud.applyingRemote) {
+          scheduleCloudSync();
+        }
         return dbSaveChain;
       }
 
@@ -1732,6 +1913,508 @@
             navigator.storage.persist().catch(() => {});
           }
         } catch (err) {}
+      }
+
+      // ---------- 4B. SINCRONIZACIÓN EN LA NUBE (FIREBASE AUTH + FIRESTORE) ----------
+      function isUserFirebaseConfigured(cfg) {
+        return Boolean(
+          cfg &&
+          cfg.apiKey &&
+          cfg.projectId &&
+          !String(cfg.apiKey).includes('PEGA_AQUI') &&
+          !String(cfg.projectId).includes('TU_PROYECTO')
+        );
+      }
+
+      function computeImageId(dataUrl) {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x9e3779b9;
+        for (let i = 0; i < dataUrl.length; i++) {
+          const c = dataUrl.charCodeAt(i);
+          h1 ^= c;
+          h1 = Math.imul(h1, 0x01000193);
+          h2 ^= c;
+          h2 = Math.imul(h2, 0x85ebca6b);
+        }
+        return `img_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}_${dataUrl.length}`;
+      }
+
+      function ensureFirestoreSafeDataUrl(dataUrl) {
+        if (!dataUrl || typeof dataUrl !== 'string' || dataUrl.length <= CLOUD_IMG_MAX_BYTES) {
+          return Promise.resolve(dataUrl);
+        }
+        const isPng = dataUrl.startsWith('data:image/png');
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              let maxSide = isPng ? 720 : 1200;
+              let quality = 0.74;
+              let result = dataUrl;
+              for (let attempt = 0; attempt < 4 && result.length > CLOUD_IMG_MAX_BYTES; attempt++) {
+                const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                canvas.width = Math.max(40, Math.round(img.width * scale));
+                canvas.height = Math.max(40, Math.round(img.height * scale));
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                result = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality);
+                maxSide = Math.round(maxSide * 0.75);
+                quality = Math.max(0.48, quality - 0.12);
+              }
+              resolve(result);
+            } catch (err) {
+              resolve(dataUrl);
+            }
+          };
+          img.onerror = () => resolve(dataUrl);
+          img.src = dataUrl;
+        });
+      }
+
+      function walkStateImageRefs(stateObj, visitor) {
+        if (!stateObj || !Array.isArray(stateObj.bookshelves)) return;
+        stateObj.bookshelves.forEach(shelf => {
+          if (shelf.style && typeof shelf.style.bgImage === 'string' && shelf.style.bgImage) {
+            visitor(shelf.style, 'bgImage');
+          }
+          if (!Array.isArray(shelf.books)) return;
+          shelf.books.forEach(entry => {
+            if (entry.kind === 'stack') {
+              (entry.stackBooks || []).forEach(sb => {
+                if (sb && typeof sb.imageData === 'string' && sb.imageData) visitor(sb, 'imageData');
+              });
+              (entry.topObjects || []).forEach(obj => {
+                if (obj && typeof obj.imageData === 'string' && obj.imageData) visitor(obj, 'imageData');
+              });
+            } else if (typeof entry.imageData === 'string' && entry.imageData) {
+              visitor(entry, 'imageData');
+            }
+          });
+        });
+      }
+
+      async function dehydrateStateForCloud(stateObj) {
+        const clone = cloneDeep(stateObj);
+        const refs = [];
+        walkStateImageRefs(clone, (holder, key) => refs.push({ holder, key }));
+
+        const neededImages = new Map();
+        const usedIds = new Set();
+
+        for (let i = 0; i < refs.length; i++) {
+          const { holder, key } = refs[i];
+          const val = holder[key];
+          if (typeof val !== 'string') continue;
+
+          if (val.startsWith(CLOUD_IMG_PREFIX)) {
+            usedIds.add(val.slice(CLOUD_IMG_PREFIX.length));
+            continue;
+          }
+          if (val.startsWith('data:image/') && val.length > 2000) {
+            const safeUrl = await ensureFirestoreSafeDataUrl(val);
+            const id = computeImageId(safeUrl);
+            imageCache.set(id, safeUrl);
+            neededImages.set(id, safeUrl);
+            usedIds.add(id);
+            holder[key] = CLOUD_IMG_PREFIX + id;
+          }
+        }
+
+        return { metaPayload: clone, neededImages, usedIds };
+      }
+
+      async function hydrateStateFromCloud(rawState) {
+        if (!cloud.user || !cloud.db || !cloud.fsApi) return migrateToV2(rawState);
+        const clone = cloneDeep(rawState);
+        const refs = [];
+        const missingIds = new Set();
+        const seenIds = new Set();
+
+        walkStateImageRefs(clone, (holder, key) => {
+          const val = holder[key];
+          if (typeof val === 'string' && val.startsWith(CLOUD_IMG_PREFIX)) {
+            const id = val.slice(CLOUD_IMG_PREFIX.length);
+            refs.push({ holder, key, id });
+            seenIds.add(id);
+            if (!imageCache.has(id)) missingIds.add(id);
+          }
+        });
+
+        const { doc, getDoc } = cloud.fsApi;
+        const missingArr = Array.from(missingIds);
+        const chunkSize = 8;
+        for (let i = 0; i < missingArr.length; i += chunkSize) {
+          const chunk = missingArr.slice(i, i + chunkSize);
+          await Promise.all(chunk.map(async (imgId) => {
+            try {
+              const ref = doc(cloud.db, 'artifacts', cloud.appId, 'users', cloud.user.uid, 'images', imgId);
+              const snap = await getDoc(ref);
+              if (snap.exists()) {
+                const payload = snap.data();
+                if (payload && typeof payload.data === 'string') {
+                  imageCache.set(imgId, payload.data);
+                  cloud.uploadedImageIds.add(imgId);
+                }
+              }
+            } catch (err) {}
+          }));
+        }
+
+        refs.forEach(({ holder, key, id }) => {
+          if (imageCache.has(id)) {
+            holder[key] = imageCache.get(id);
+            cloud.uploadedImageIds.add(id);
+          } else {
+            holder[key] = '';
+          }
+        });
+
+        cloud.prevUsedImageIds = seenIds;
+        return migrateToV2(clone);
+      }
+
+      function formatSyncTime(ts) {
+        if (!ts) return '';
+        try {
+          return new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function updateCloudUI() {
+        const dot = document.getElementById('cloud-status-dot');
+        const label = document.getElementById('cloud-status-label');
+        const badge = document.getElementById('cloud-sheet-badge');
+        const emailEl = document.getElementById('cloud-sheet-email');
+        const detailEl = document.getElementById('cloud-sheet-detail');
+        const lastSyncEl = document.getElementById('cloud-sheet-last-sync');
+        const signedInActions = document.getElementById('cloud-sheet-actions-signed-in');
+        const signedOutActions = document.getElementById('cloud-sheet-actions-signed-out');
+        if (!dot || !label) return;
+
+        dot.classList.remove('cloud-syncing-pulse');
+
+        if (!navigator.onLine && cloud.mode !== 'unconfigured') {
+          dot.className = 'w-2 h-2 rounded-full bg-stone-400 shrink-0';
+          label.textContent = 'Sin red';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-stone-100 text-stone-700';
+          badge.textContent = 'Sin conexión';
+          detailEl.textContent = 'Tus cambios se guardan en el dispositivo y se subirán automáticamente cuando vuelva internet.';
+        } else if (cloud.status === 'synced') {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+          label.textContent = 'Guardado';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700';
+          badge.textContent = 'Sincronizado ✓';
+          detailEl.textContent = 'Todas tus estanterías, fotos, notas y reseñas están respaldadas en tiempo real en la nube.';
+        } else if (cloud.status === 'syncing' || cloud.status === 'connecting') {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0 cloud-syncing-pulse';
+          label.textContent = cloud.status === 'connecting' ? 'Conectando...' : 'Guardando...';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800';
+          badge.textContent = 'Sincronizando...';
+          detailEl.textContent = 'Actualizando tus estanterías con la nube...';
+        } else if (cloud.status === 'signed-out') {
+          dot.className = 'w-2 h-2 rounded-full bg-berry shrink-0';
+          label.textContent = 'Entrar';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-blush text-berry';
+          badge.textContent = 'Sesión cerrada';
+          detailEl.textContent = 'Inicia sesión con tu cuenta para ver y guardar tus estanterías entre el iPhone y el ordenador.';
+        } else if (cloud.status === 'error') {
+          dot.className = 'w-2 h-2 rounded-full bg-red-500 shrink-0';
+          label.textContent = 'Reintentar';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-red-700';
+          badge.textContent = 'Error de nube';
+          detailEl.textContent = cloud.lastError || 'No se pudo completar la sincronización. Tus cambios siguen guardados en local.';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-stone-400 shrink-0';
+          label.textContent = 'Local';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-stone-100 text-stone-700';
+          badge.textContent = 'Modo local';
+          detailEl.textContent = 'Pega tu configuración de Firebase en USER_FIREBASE_CONFIG dentro de index.html para activar el guardado en la nube.';
+        }
+
+        if (cloud.user && cloud.mode === 'email') {
+          emailEl.textContent = `Cuenta conectada: ${cloud.user.email || 'Usuario'}`;
+          emailEl.classList.remove('hidden');
+          signedInActions.classList.remove('hidden');
+          signedOutActions.classList.add('hidden');
+        } else if (cloud.mode === 'email') {
+          emailEl.classList.add('hidden');
+          signedInActions.classList.add('hidden');
+          signedOutActions.classList.remove('hidden');
+        } else {
+          emailEl.classList.add('hidden');
+          signedInActions.classList.add('hidden');
+          signedOutActions.classList.add('hidden');
+        }
+
+        if (cloud.lastSyncedAt > 0) {
+          lastSyncEl.textContent = `Última sincronización: ${formatSyncTime(cloud.lastSyncedAt)}`;
+          lastSyncEl.classList.remove('hidden');
+        } else {
+          lastSyncEl.classList.add('hidden');
+        }
+      }
+
+      function scheduleCloudSync() {
+        clearTimeout(cloud.syncTimer);
+        cloud.syncTimer = setTimeout(() => {
+          syncStateToCloud();
+        }, 450);
+      }
+
+      function syncStateToCloud(force = false) {
+        if (!cloud.ready || !cloud.user || !cloud.db || !cloud.fsApi) return Promise.resolve();
+        if (!navigator.onLine) {
+          cloud.pendingSync = true;
+          cloud.status = 'offline';
+          updateCloudUI();
+          return Promise.resolve();
+        }
+        if (cloud.applyingRemote && !force) return Promise.resolve();
+
+        const run = async () => {
+          if (!cloud.user || !cloud.db) return;
+          cloud.syncing = true;
+          cloud.status = 'syncing';
+          cloud.lastError = '';
+          updateCloudUI();
+
+          try {
+            const { doc, setDoc, deleteDoc } = cloud.fsApi;
+            const { metaPayload, neededImages, usedIds } = await dehydrateStateForCloud(appState);
+
+            // 1) Subir solo las imágenes que todavía no estén en la nube
+            const toUpload = [];
+            neededImages.forEach((dataUrl, imgId) => {
+              if (!cloud.uploadedImageIds.has(imgId)) {
+                toUpload.push([imgId, dataUrl]);
+              }
+            });
+
+            const batchSize = 4;
+            for (let i = 0; i < toUpload.length; i += batchSize) {
+              const slice = toUpload.slice(i, i + batchSize);
+              await Promise.all(slice.map(async ([imgId, dataUrl]) => {
+                const imgRef = doc(cloud.db, 'artifacts', cloud.appId, 'users', cloud.user.uid, 'images', imgId);
+                await setDoc(imgRef, { data: dataUrl, updatedAt: Date.now() });
+                cloud.uploadedImageIds.add(imgId);
+              }));
+            }
+
+            // 2) Guardar el documento principal de la biblioteca (ligero y sin anidaciones conflictivas)
+            const now = Date.now();
+            cloud.localUpdatedAt = now;
+            const metaRef = doc(cloud.db, 'artifacts', cloud.appId, 'users', cloud.user.uid, 'library', 'main');
+            await setDoc(metaRef, {
+              version: 2,
+              updatedAt: now,
+              updatedBy: CLIENT_ID,
+              bookshelvesCount: metaPayload.bookshelves.length,
+              stateJson: JSON.stringify(metaPayload)
+            });
+
+            // 3) Limpiar imágenes huérfanas que esta sesión dejó de usar (ahorra espacio del plan gratis)
+            const orphanIds = [];
+            cloud.prevUsedImageIds.forEach(oldId => {
+              if (!usedIds.has(oldId)) orphanIds.push(oldId);
+            });
+            cloud.prevUsedImageIds = usedIds;
+            orphanIds.forEach(orphanId => {
+              cloud.uploadedImageIds.delete(orphanId);
+              const orphanRef = doc(cloud.db, 'artifacts', cloud.appId, 'users', cloud.user.uid, 'images', orphanId);
+              deleteDoc(orphanRef).catch(() => {});
+            });
+
+            cloud.pendingSync = false;
+            cloud.lastSyncedAt = now;
+            cloud.status = 'synced';
+            await dbSet(CLOUD_META_KEY, { pendingSync: false, localUpdatedAt: now });
+          } catch (err) {
+            cloud.pendingSync = true;
+            cloud.status = 'error';
+            cloud.lastError = mapFirebaseError(err);
+          } finally {
+            cloud.syncing = false;
+            updateCloudUI();
+          }
+        };
+
+        cloud.syncChain = cloud.syncChain.then(run, run);
+        return cloud.syncChain;
+      }
+
+      function mapFirebaseError(err) {
+        const code = err && err.code ? String(err.code) : '';
+        if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
+          return 'Correo o contraseña incorrectos.';
+        }
+        if (code.includes('invalid-email')) return 'El formato del correo no es válido.';
+        if (code.includes('too-many-requests')) return 'Demasiados intentos. Espera un par de minutos.';
+        if (code.includes('network-request-failed')) return 'Sin conexión a internet.';
+        if (code.includes('permission-denied')) return 'Permiso denegado en Firestore. Revisa las reglas de seguridad.';
+        if (code.includes('unauthorized-domain')) return 'Añade tu dominio (menudobeta.github.io) en Authorized domains de Firebase Auth.';
+        return 'Error de conexión con la nube. Inténtalo de nuevo.';
+      }
+
+      function stopCloudListener() {
+        if (typeof cloud.unsubSnapshot === 'function') {
+          cloud.unsubSnapshot();
+          cloud.unsubSnapshot = null;
+        }
+      }
+
+      function startCloudListener() {
+        stopCloudListener();
+        if (!cloud.user || !cloud.db || !cloud.fsApi) return;
+
+        const { doc, onSnapshot } = cloud.fsApi;
+        const metaRef = doc(cloud.db, 'artifacts', cloud.appId, 'users', cloud.user.uid, 'library', 'main');
+        cloud.status = 'connecting';
+        updateCloudUI();
+
+        cloud.unsubSnapshot = onSnapshot(
+          metaRef,
+          async (snap) => {
+            try {
+              if (!snap.exists()) {
+                // Primera vez que se usa esta cuenta: subimos la estantería actual a la nube
+                await syncStateToCloud(true);
+                return;
+              }
+              const data = snap.data();
+              if (!data || typeof data.stateJson !== 'string') return;
+
+              const remoteUpdatedAt = Number(data.updatedAt) || 0;
+
+              // Si acabamos de subir nosotros mismos este snapshot, no re-hidratamos
+              if (data.updatedBy === CLIENT_ID && remoteUpdatedAt <= cloud.localUpdatedAt) {
+                cloud.lastSyncedAt = remoteUpdatedAt || Date.now();
+                cloud.status = 'synced';
+                updateCloudUI();
+                return;
+              }
+
+              // Si hubo cambios locales offline más recientes, priorizamos subirlos
+              if (cloud.pendingSync && cloud.localUpdatedAt > remoteUpdatedAt) {
+                await syncStateToCloud(true);
+                return;
+              }
+
+              cloud.applyingRemote = true;
+              cloud.status = 'syncing';
+              updateCloudUI();
+
+              const parsed = JSON.parse(data.stateJson);
+              const hydrated = await hydrateStateFromCloud(parsed);
+              appState = hydrated;
+              cloud.localUpdatedAt = remoteUpdatedAt || Date.now();
+              cloud.lastSyncedAt = remoteUpdatedAt || Date.now();
+              cloud.pendingSync = false;
+
+              await saveStateToDB(appState, { skipCloud: true });
+              renderBookshelf();
+              if (document.getElementById('sheet-shelves').classList.contains('open')) renderShelvesSheet();
+              if (document.getElementById('sheet-style').classList.contains('open')) syncStyleSheetControls();
+
+              cloud.status = 'synced';
+            } catch (err) {
+              cloud.status = 'error';
+              cloud.lastError = mapFirebaseError(err);
+            } finally {
+              cloud.applyingRemote = false;
+              updateCloudUI();
+            }
+          },
+          (err) => {
+            cloud.status = 'error';
+            cloud.lastError = mapFirebaseError(err);
+            updateCloudUI();
+          }
+        );
+      }
+
+      function openAuthModal() {
+        const errEl = document.getElementById('cloud-login-error');
+        if (errEl) errEl.classList.add('hidden');
+        document.getElementById('cloud-auth-modal').classList.add('open');
+      }
+
+      function closeAuthModal() {
+        document.getElementById('cloud-auth-modal').classList.remove('open');
+      }
+
+      async function initCloudSync() {
+        let activeConfig = null;
+        if (isUserFirebaseConfigured(USER_FIREBASE_CONFIG)) {
+          activeConfig = USER_FIREBASE_CONFIG;
+          cloud.mode = 'email';
+        } else if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          try {
+            const parsed = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+            if (parsed && parsed.apiKey && parsed.projectId) {
+              activeConfig = parsed;
+              cloud.mode = 'sandbox';
+            }
+          } catch (err) {}
+        }
+
+        if (!activeConfig) {
+          cloud.mode = 'unconfigured';
+          cloud.status = 'local';
+          updateCloudUI();
+          return;
+        }
+
+        cloud.status = navigator.onLine ? 'connecting' : 'offline';
+        updateCloudUI();
+
+        try {
+          const [appMod, authMod, fsMod] = await Promise.all([
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+          ]);
+
+          const fbApp = appMod.initializeApp(activeConfig);
+          cloud.auth = authMod.getAuth(fbApp);
+          cloud.db = fsMod.getFirestore(fbApp);
+          cloud.authApi = authMod;
+          cloud.fsApi = fsMod;
+          cloud.ready = true;
+
+          if (cloud.mode === 'sandbox') {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await authMod.signInWithCustomToken(cloud.auth, __initial_auth_token);
+            } else {
+              await authMod.signInAnonymously(cloud.auth);
+            }
+            cloud.user = cloud.auth.currentUser;
+            if (cloud.user) startCloudListener();
+            return;
+          }
+
+          authMod.onAuthStateChanged(cloud.auth, (user) => {
+            cloud.user = user || null;
+            if (user) {
+              closeAuthModal();
+              startCloudListener();
+            } else {
+              stopCloudListener();
+              cloud.uploadedImageIds.clear();
+              cloud.prevUsedImageIds.clear();
+              cloud.status = 'signed-out';
+              updateCloudUI();
+              openAuthModal();
+            }
+          });
+        } catch (err) {
+          cloud.status = navigator.onLine ? 'error' : 'offline';
+          cloud.lastError = mapFirebaseError(err);
+          updateCloudUI();
+        }
       }
 
       // ---------- 5. MUESTRAS SVG AESTHETIC ----------
@@ -6334,20 +7017,118 @@
           closeAllSheets();
           showToast('Stack eliminado');
         });
+
+        // Eventos de Nube y Autenticación Firebase
+        document.getElementById('btn-cloud-status').addEventListener('click', () => {
+          if (cloud.mode === 'email' && !cloud.user) {
+            openAuthModal();
+          } else {
+            updateCloudUI();
+            openSheet('sheet-cloud');
+          }
+        });
+
+        document.getElementById('btn-cloud-sync-now').addEventListener('click', async () => {
+          if (!cloud.user) return;
+          await syncStateToCloud(true);
+          if (cloud.status === 'synced') showToast('Estantería sincronizada en la nube');
+        });
+
+        document.getElementById('btn-cloud-open-login').addEventListener('click', () => {
+          closeAllSheets();
+          openAuthModal();
+        });
+
+        document.getElementById('btn-cloud-logout').addEventListener('click', async () => {
+          if (!cloud.auth || !cloud.authApi) return;
+          try {
+            stopCloudListener();
+            await cloud.authApi.signOut(cloud.auth);
+            closeAllSheets();
+            showToast('Sesión cerrada');
+          } catch (err) {
+            showToast('No se pudo cerrar sesión');
+          }
+        });
+
+        document.getElementById('btn-auth-local-only').addEventListener('click', () => {
+          closeAuthModal();
+          showToast('Puedes iniciar sesión luego desde el botón Nube');
+        });
+
+        document.getElementById('btn-toggle-pass-vis').addEventListener('click', () => {
+          const inp = document.getElementById('cloud-login-password');
+          const btn = document.getElementById('btn-toggle-pass-vis');
+          const show = inp.type === 'password';
+          inp.type = show ? 'text' : 'password';
+          btn.textContent = show ? 'Ocultar' : 'Ver';
+        });
+
+        document.getElementById('cloud-login-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!cloud.auth || !cloud.authApi) return;
+          const email = document.getElementById('cloud-login-email').value.trim();
+          const password = document.getElementById('cloud-login-password').value;
+          const errEl = document.getElementById('cloud-login-error');
+          const submitBtn = document.getElementById('btn-cloud-login-submit');
+
+          errEl.classList.add('hidden');
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Entrando...';
+          try {
+            await cloud.authApi.signInWithEmailAndPassword(cloud.auth, email, password);
+            document.getElementById('cloud-login-password').value = '';
+            closeAuthModal();
+            showToast('¡Bienvenida! Sincronizando tu estantería...');
+          } catch (err) {
+            errEl.textContent = mapFirebaseError(err);
+            errEl.classList.remove('hidden');
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Entrar a mi estantería';
+          }
+        });
+
+        window.addEventListener('online', () => {
+          if (cloud.ready && cloud.user) {
+            if (cloud.pendingSync) syncStateToCloud(true);
+            else {
+              cloud.status = 'synced';
+              updateCloudUI();
+            }
+          } else {
+            updateCloudUI();
+          }
+        });
+
+        window.addEventListener('offline', () => {
+          if (cloud.mode !== 'unconfigured') {
+            cloud.status = 'offline';
+            updateCloudUI();
+          }
+        });
       }
 
       // ---------- 17. ARRANQUE DE LA APLICACIÓN ----------
       async function initApp() {
         try {
           requestPersistentStorage();
-          const stored = await dbGet(STATE_KEY);
+          const [stored, cloudMeta] = await Promise.all([
+            dbGet(STATE_KEY),
+            dbGet(CLOUD_META_KEY)
+          ]);
+          if (cloudMeta && typeof cloudMeta === 'object') {
+            cloud.pendingSync = Boolean(cloudMeta.pendingSync);
+            cloud.localUpdatedAt = Number(cloudMeta.localUpdatedAt) || 0;
+          }
           appState = stored ? migrateToV2(stored) : createInitialAppState();
-          if (!stored) await saveStateToDB(appState);
+          if (!stored) await saveStateToDB(appState, { skipCloud: true });
           ensureDetailStarsDOM();
           setupGlobalDragListeners();
           setupGlobalRotateListeners();
           bindEvents();
           renderBookshelf();
+          initCloudSync();
         } catch (err) {
           appState = createInitialAppState();
           ensureDetailStarsDOM();
