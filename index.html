@@ -304,6 +304,13 @@
       transform: scale(1.08);
     }
 
+    /* Placeholder para recuadro de pegado táctil (contenteditable) */
+    #paste-fallback-input:empty::before {
+      content: attr(data-placeholder);
+      color: rgba(122, 110, 101, 0.78);
+      pointer-events: none;
+    }
+
     .book-spine-visual {
       border-radius: 3px 3px 2px 2px;
       overflow: hidden;
@@ -594,12 +601,62 @@
 
     <div class="overflow-y-auto no-scrollbar px-5 py-4 space-y-5">
       <!-- Elegir foto -->
-      <div>
+      <div class="space-y-2.5">
         <input id="book-file-input" type="file" accept="image/*" class="hidden" />
         <button id="btn-pick-photo" type="button" class="w-full py-3.5 px-4 rounded-2xl border-2 border-dashed border-ink/20 bg-white/70 hover:bg-white flex items-center justify-center gap-2.5 text-sm font-semibold text-ink transition active:scale-[0.99]">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
           <span id="pick-photo-label">Hacer foto o elegir de la galería</span>
         </button>
+
+        <!-- Accesos rápidos: Buscar en Google Imágenes + Pegar imagen copiada -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-toggle-google-search" type="button" class="py-2.5 px-3 rounded-2xl bg-white border border-black/10 text-xs font-semibold text-ink flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>Buscar en Google</span>
+          </button>
+          <button id="btn-paste-photo" type="button" class="py-2.5 px-3 rounded-2xl bg-white border border-black/10 text-xs font-semibold text-ink flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+            <span>Pegar imagen</span>
+          </button>
+        </div>
+
+        <!-- Panel desplegable para abrir Google Imágenes con la búsqueda ya hecha -->
+        <div id="google-search-panel" class="hidden bg-white/90 rounded-2xl p-3.5 border border-black/10 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-muted">Buscar portada o lomo</span>
+            <button id="btn-close-google-panel" type="button" class="text-[11px] font-semibold text-muted hover:text-ink">Cerrar</button>
+          </div>
+          <input id="input-google-query" type="text" placeholder="Título o autor (ej. El alquimista)" maxlength="80"
+                 class="w-full px-3.5 py-2.5 rounded-xl bg-cream/60 border border-black/10 text-sm text-ink placeholder:text-muted/60 outline-none focus:border-ink/40" />
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-muted">Tipo</span>
+            <div class="flex gap-1.5">
+              <button type="button" data-gmode="spine" class="google-mode-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Lomo</button>
+              <button type="button" data-gmode="cover" class="google-mode-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Portada</button>
+              <button type="button" data-gmode="free" class="google-mode-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Libre</button>
+            </div>
+          </div>
+          <p id="google-query-preview" class="text-[11px] text-muted truncate"></p>
+          <a id="btn-go-google" href="#" target="_blank" rel="noopener noreferrer"
+             class="w-full py-2.5 px-4 rounded-xl bg-ink text-cream text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+            <span>Abrir Google Imágenes</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+          </a>
+          <p class="text-[11px] text-muted/85 leading-snug text-center">
+            En Safari mantén pulsada la foto → <strong>Copiar imagen</strong>, vuelve aquí y toca <strong>Pegar imagen</strong>.
+          </p>
+        </div>
+
+        <!-- Recuadro de respaldo para pegar en iOS / iframes si el navegador pide pegado manual -->
+        <div id="paste-fallback-box" class="hidden bg-amber-50/70 rounded-2xl p-3 border border-amber-200/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-amber-900">Pegado directo</span>
+            <button id="btn-close-paste-fallback" type="button" class="text-[11px] font-semibold text-amber-800/70 hover:text-amber-900">Cerrar</button>
+          </div>
+          <div id="paste-fallback-input" contenteditable="true" role="textbox" aria-label="Pegar imagen aquí"
+               data-placeholder="Mantén pulsado aquí y toca «Pegar» (o Ctrl/⌘+V)"
+               class="w-full min-h-[52px] px-3 py-3 rounded-xl bg-white border-2 border-dashed border-amber-300 text-xs text-center text-ink outline-none focus:border-ink/40"></div>
+        </div>
       </div>
 
       <!-- Orientación: De perfil vs De frente -->
@@ -1217,6 +1274,7 @@
     let pendingImportData = null;
     let confirmDeleteShelfId = null;
     let isReorderMode = false;
+    let googleSearchMode = 'spine';
 
     function getActiveShelf() {
       let found = appState.bookshelves.find(s => s.id === appState.activeBookshelfId);
@@ -2017,6 +2075,131 @@
       if (cropState.img) drawCropCanvas();
     }
 
+    // ---------- 9B. CARGA, BÚSQUEDA EN GOOGLE Y PEGADO DESDE PORTAPAPELES ----------
+    function loadImageBlobIntoCropper(blob, successMsg = '') {
+      if (!blob) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          cropState.img = img;
+          cropState.zoom = 1;
+          cropState.rotation = 0;
+          cropState.offsetX = 0;
+          cropState.offsetY = 0;
+          document.getElementById('crop-zoom').value = 1;
+          const cropSec = document.getElementById('cropper-section');
+          cropSec.classList.remove('hidden');
+          document.getElementById('paste-fallback-box').classList.add('hidden');
+          document.getElementById('google-search-panel').classList.add('hidden');
+          drawCropCanvas();
+          cropSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          if (successMsg) showToast(successMsg);
+        };
+        img.onerror = () => showToast('No se pudo leer la imagen');
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => showToast('Error al procesar la imagen');
+      reader.readAsDataURL(blob);
+    }
+
+    function getGoogleSearchQueryText() {
+      const raw = document.getElementById('input-google-query').value.trim();
+      if (!raw) return '';
+      const suffix = googleSearchMode === 'cover' ? ' portada libro' : (googleSearchMode === 'spine' ? ' lomo libro' : '');
+      return raw + suffix;
+    }
+
+    function syncGoogleSearchUI() {
+      document.querySelectorAll('.google-mode-btn').forEach(btn => {
+        const active = btn.dataset.gmode === googleSearchMode;
+        btn.className = `google-mode-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${active ? 'bg-ink text-cream border-ink' : 'bg-white text-ink border-black/10'}`;
+      });
+      const fullQuery = getGoogleSearchQueryText();
+      const link = document.getElementById('btn-go-google');
+      const preview = document.getElementById('google-query-preview');
+      if (fullQuery) {
+        link.href = 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(fullQuery);
+        preview.textContent = `Buscará: "${fullQuery}"`;
+      } else {
+        link.href = '#';
+        preview.textContent = 'Escribe arriba el nombre del libro para buscarlo.';
+      }
+    }
+
+    function extractImageBlobFromDataTransfer(dataTransfer) {
+      if (!dataTransfer) return null;
+      if (dataTransfer.items) {
+        for (const item of dataTransfer.items) {
+          if (item.kind === 'file' && item.type && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) return file;
+          }
+        }
+      }
+      if (dataTransfer.files) {
+        for (const file of dataTransfer.files) {
+          if (file.type && file.type.startsWith('image/')) return file;
+        }
+      }
+      return null;
+    }
+
+    async function tryPasteImageFromClipboard() {
+      const fallbackBox = document.getElementById('paste-fallback-box');
+      const fallbackInput = document.getElementById('paste-fallback-input');
+
+      const showFallback = (msg) => {
+        document.getElementById('google-search-panel').classList.add('hidden');
+        fallbackBox.classList.remove('hidden');
+        fallbackInput.innerHTML = '';
+        setTimeout(() => { try { fallbackInput.focus(); } catch (e) {} }, 60);
+        showToast(msg);
+      };
+
+      if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+        showFallback('Mantén pulsado en el recuadro y toca «Pegar»');
+        return;
+      }
+
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imgType = item.types.find(t => t.startsWith('image/'));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            loadImageBlobIntoCropper(blob, 'Imagen pegada ✓');
+            return;
+          }
+        }
+        // Si no había imagen directa, probamos si copió un enlace de imagen con CORS abierto
+        for (const item of items) {
+          if (item.types.includes('text/plain')) {
+            const textBlob = await item.getType('text/plain');
+            const text = (await textBlob.text()).trim();
+            if (/^https?:\/\//i.test(text)) {
+              try {
+                const res = await fetch(text, { mode: 'cors' });
+                const ct = res.headers.get('content-type') || '';
+                if (res.ok && ct.startsWith('image/')) {
+                  const fetchedBlob = await res.blob();
+                  loadImageBlobIntoCropper(fetchedBlob, 'Imagen cargada ✓');
+                  return;
+                }
+              } catch (e) {
+                // Servidor bloquea CORS: avisar al usuario con claridad
+              }
+              showToast('En Safari usa «Copiar imagen», no «Copiar enlace»');
+              return;
+            }
+          }
+        }
+        showToast('No hay ninguna imagen copiada aún');
+      } catch (err) {
+        showFallback('Mantén pulsado en el recuadro y toca «Pegar»');
+      }
+    }
+
     function openAddBookSheet(bookToEdit = null) {
       editingBookId = bookToEdit ? bookToEdit.id : null;
       document.getElementById('book-file-input').value = '';
@@ -2028,6 +2211,9 @@
       cropState.offsetY = 0;
       document.getElementById('crop-zoom').value = 1;
       document.getElementById('cropper-section').classList.add('hidden');
+      document.getElementById('google-search-panel').classList.add('hidden');
+      document.getElementById('paste-fallback-box').classList.add('hidden');
+      document.getElementById('paste-fallback-input').innerHTML = '';
 
       if (bookToEdit) {
         document.getElementById('add-sheet-title').textContent = 'Editar libro';
@@ -2042,6 +2228,7 @@
         document.getElementById('input-book-title').value = bookToEdit.title || '';
         document.getElementById('input-book-date').value = bookToEdit.date || '';
         document.getElementById('input-book-note').value = bookToEdit.note || '';
+        document.getElementById('input-google-query').value = bookToEdit.title || '';
         populateShelfSelect(document.getElementById('input-shelf-select'), bookToEdit.shelfIndex || 0);
       } else {
         document.getElementById('add-sheet-title').textContent = 'Añadir a tu estantería';
@@ -2055,9 +2242,12 @@
         document.getElementById('input-book-title').value = '';
         document.getElementById('input-book-date').value = '';
         document.getElementById('input-book-note').value = '';
+        document.getElementById('input-google-query').value = '';
         populateShelfSelect(document.getElementById('input-shelf-select'), 0);
       }
 
+      googleSearchMode = cropState.orientation === 'front' ? 'cover' : 'spine';
+      syncGoogleSearchUI();
       syncAddFormButtons();
       openSheet('sheet-add');
     }
@@ -2452,22 +2642,75 @@
       document.getElementById('book-file-input').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            cropState.img = img;
-            cropState.zoom = 1;
-            cropState.rotation = 0;
-            cropState.offsetX = 0;
-            cropState.offsetY = 0;
-            document.getElementById('crop-zoom').value = 1;
-            document.getElementById('cropper-section').classList.remove('hidden');
-            drawCropCanvas();
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
+        loadImageBlobIntoCropper(file);
+      });
+
+      // Buscar en Google Imágenes + Pegar imagen copiada
+      document.getElementById('btn-toggle-google-search').addEventListener('click', () => {
+        const panel = document.getElementById('google-search-panel');
+        const willOpen = panel.classList.contains('hidden');
+        document.getElementById('paste-fallback-box').classList.add('hidden');
+        panel.classList.toggle('hidden', !willOpen);
+        if (willOpen) {
+          const qInput = document.getElementById('input-google-query');
+          const titleVal = document.getElementById('input-book-title').value.trim();
+          if (!qInput.value.trim() && titleVal) qInput.value = titleVal;
+          syncGoogleSearchUI();
+          qInput.focus();
+        }
+      });
+
+      document.getElementById('btn-close-google-panel').addEventListener('click', () => {
+        document.getElementById('google-search-panel').classList.add('hidden');
+      });
+
+      document.getElementById('input-google-query').addEventListener('input', syncGoogleSearchUI);
+
+      document.querySelectorAll('.google-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          googleSearchMode = btn.dataset.gmode;
+          syncGoogleSearchUI();
+        });
+      });
+
+      document.getElementById('btn-go-google').addEventListener('click', (e) => {
+        const qInput = document.getElementById('input-google-query');
+        const raw = qInput.value.trim();
+        if (!raw) {
+          e.preventDefault();
+          showToast('Escribe primero el título del libro');
+          qInput.focus();
+          return;
+        }
+        syncGoogleSearchUI();
+        const titleInput = document.getElementById('input-book-title');
+        if (!titleInput.value.trim()) titleInput.value = raw;
+      });
+
+      document.getElementById('btn-paste-photo').addEventListener('click', tryPasteImageFromClipboard);
+
+      document.getElementById('btn-close-paste-fallback').addEventListener('click', () => {
+        document.getElementById('paste-fallback-box').classList.add('hidden');
+      });
+
+      document.getElementById('paste-fallback-input').addEventListener('input', (e) => {
+        // Mantiene limpio el recuadro si se pega texto por accidente
+        if (e.currentTarget.textContent.trim()) e.currentTarget.innerHTML = '';
+      });
+
+      document.addEventListener('paste', (e) => {
+        if (!document.getElementById('sheet-add').classList.contains('open')) return;
+        const fallbackInput = document.getElementById('paste-fallback-input');
+        const blob = extractImageBlobFromDataTransfer(e.clipboardData);
+        if (blob) {
+          e.preventDefault();
+          fallbackInput.innerHTML = '';
+          loadImageBlobIntoCropper(blob, 'Imagen pegada ✓');
+        } else if (e.target === fallbackInput) {
+          e.preventDefault();
+          fallbackInput.innerHTML = '';
+          showToast('En Safari mantén pulsada la foto → «Copiar imagen»');
+        }
       });
 
       document.querySelectorAll('.orient-btn').forEach(btn => {
@@ -2475,6 +2718,10 @@
           cropState.orientation = btn.dataset.orient;
           cropState.offsetX = 0;
           cropState.offsetY = 0;
+          if (googleSearchMode !== 'free') {
+            googleSearchMode = cropState.orientation === 'front' ? 'cover' : 'spine';
+            syncGoogleSearchUI();
+          }
           syncAddFormButtons();
         });
       });
