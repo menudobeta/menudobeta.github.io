@@ -1063,6 +1063,16 @@
           req.onsuccess = () => resolve(req.result || null);
           req.onerror = () => reject(req.error);
         });
+      } catch (err) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+    }
+
     // Cola serializada de escritura en IndexedDB para evitar condiciones de carrera
     let saveQueue = Promise.resolve();
 
@@ -1205,6 +1215,32 @@
     let pendingImportData = null;
     let confirmDeleteShelfId = null;
     let isReorderMode = false;
+
+    function getActiveShelf() {
+      let found = appState.bookshelves.find(s => s.id === appState.activeBookshelfId);
+      if (!found) {
+        found = appState.bookshelves[0];
+        appState.activeBookshelfId = found.id;
+      }
+      return found;
+    }
+
+    const cropState = {
+      img: null,
+      orientation: 'spine',
+      thickness: 'medium',
+      height: 'medium',
+      zoom: 1,
+      rotation: 0,
+      offsetX: 0,
+      offsetY: 0,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      pinching: false,
+      pinchStartDist: 0,
+      pinchStartZoom: 1
+    };
 
     // Estado del motor Drag-and-Drop con Pointer Events
     const dragState = {
@@ -1657,83 +1693,6 @@
       window.addEventListener('pointercancel', () => finishDraggingBook());
     }
 
-          const plank = document.createElement('div');
-          plank.className = 'shelf-plank w-full';
-          plank.style.background = shelfBg;
-
-          wrapper.appendChild(back);
-          wrapper.appendChild(plank);
-          container.appendChild(wrapper);
-        }
-      } else {
-        const cols = shelf.cubeCols === 3 ? 3 : 2;
-        const grid = document.createElement('div');
-        grid.className = `grid ${cols === 3 ? 'grid-cols-3 gap-2 p-2' : 'grid-cols-2 gap-3 p-2.5'} rounded-3xl shadow-md`;
-        grid.style.background = shelfBg;
-
-        const totalNiches = Math.max(shelf.shelvesCount * cols, cols * 2);
-        const scale = cols === 3 ? 0.68 : 0.86;
-
-        for (let i = 0; i < totalNiches; i++) {
-          const nicheBooks = shelf.books.filter(b => b.shelfIndex === i);
-          const niche = document.createElement('div');
-          niche.className = `cube-niche ${cols === 3 ? 'min-h-[138px] px-1.5 pt-3 pb-1.5' : 'min-h-[172px] px-2.5 pt-4 pb-2'} flex items-end justify-center gap-1 overflow-x-auto no-scrollbar ${patternObj.cls}`;
-          niche.style.backgroundColor = cellBg;
-
-          if (nicheBooks.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'text-[11px] font-medium text-ink/35 pb-5 text-center select-none';
-            empty.textContent = `Casilla ${i + 1}`;
-            niche.appendChild(empty);
-          } else {
-            nicheBooks.forEach(book => niche.appendChild(createBookElement(book, scale)));
-          }
-          grid.appendChild(niche);
-        }
-        container.appendChild(grid);
-      }
-
-      const hasSamples = shelf.books.some(b => b.isSample);
-      document.getElementById('sample-cleanup-wrap').classList.toggle('hidden', !hasSamples);
-    }
-
-    function createBookElement(book, scale = 1) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'book-item focus:outline-none';
-      btn.setAttribute('aria-label', book.title || 'Ver libro');
-
-      const tilt = book.orientation === 'spine' ? (book.tiltDeg || 0) : 0;
-      if (tilt !== 0) {
-        btn.style.transform = `rotate(${tilt}deg)`;
-        btn.style.marginLeft = '5px';
-        btn.style.marginRight = '5px';
-      }
-
-      const visual = document.createElement('div');
-      if (book.orientation === 'front') {
-        visual.className = 'book-front-visual';
-        visual.style.width = `${Math.round(92 * scale)}px`;
-        visual.style.height = `${Math.round(138 * scale)}px`;
-      } else {
-        const w = (SPINE_DIMS[book.thickness] || SPINE_DIMS.medium).w;
-        const h = (HEIGHT_DIMS[book.height] || HEIGHT_DIMS.medium).h;
-        visual.className = 'book-spine-visual';
-        visual.style.width = `${Math.round(w * scale)}px`;
-        visual.style.height = `${Math.round(h * scale)}px`;
-      }
-
-      const img = document.createElement('img');
-      img.src = book.imageData;
-      img.alt = book.title || 'Libro';
-      img.className = 'w-full h-full object-cover block pointer-events-none';
-      visual.appendChild(img);
-
-      btn.appendChild(visual);
-      btn.addEventListener('click', () => openBookDetail(book.id));
-      return btn;
-    }
-
     // ---------- 7. GESTOR DE MÚLTIPLES ESTANTERÍAS ----------
     function renderShelvesSheet() {
       const listEl = document.getElementById('shelves-list');
@@ -2064,6 +2023,51 @@
       if (cropState.img) drawCropCanvas();
     }
 
+    function openAddBookSheet(bookToEdit = null) {
+      editingBookId = bookToEdit ? bookToEdit.id : null;
+      document.getElementById('book-file-input').value = '';
+
+      cropState.img = null;
+      cropState.zoom = 1;
+      cropState.rotation = 0;
+      cropState.offsetX = 0;
+      cropState.offsetY = 0;
+      document.getElementById('crop-zoom').value = 1;
+      document.getElementById('cropper-section').classList.add('hidden');
+
+      if (bookToEdit) {
+        document.getElementById('add-sheet-title').textContent = 'Editar libro';
+        document.getElementById('pick-photo-label').textContent = 'Cambiar foto (opcional)';
+        document.getElementById('btn-save-book').textContent = 'Guardar cambios';
+        cropState.orientation = bookToEdit.orientation || 'spine';
+        cropState.thickness = bookToEdit.thickness || 'medium';
+        cropState.height = bookToEdit.height || 'medium';
+        const tilt = typeof bookToEdit.tiltDeg === 'number' ? bookToEdit.tiltDeg : 0;
+        document.getElementById('input-tilt-deg').value = tilt;
+        document.getElementById('tilt-value-label').textContent = `${tilt}°`;
+        document.getElementById('input-book-title').value = bookToEdit.title || '';
+        document.getElementById('input-book-date').value = bookToEdit.date || '';
+        document.getElementById('input-book-note').value = bookToEdit.note || '';
+        populateShelfSelect(document.getElementById('input-shelf-select'), bookToEdit.shelfIndex || 0);
+      } else {
+        document.getElementById('add-sheet-title').textContent = 'Añadir a tu estantería';
+        document.getElementById('pick-photo-label').textContent = 'Hacer foto o elegir de la galería';
+        document.getElementById('btn-save-book').textContent = 'Guardar en la estantería';
+        cropState.orientation = 'spine';
+        cropState.thickness = 'medium';
+        cropState.height = 'medium';
+        document.getElementById('input-tilt-deg').value = 0;
+        document.getElementById('tilt-value-label').textContent = '0°';
+        document.getElementById('input-book-title').value = '';
+        document.getElementById('input-book-date').value = '';
+        document.getElementById('input-book-note').value = '';
+        populateShelfSelect(document.getElementById('input-shelf-select'), 0);
+      }
+
+      syncAddFormButtons();
+      openSheet('sheet-add');
+    }
+
     // ---------- 10. DETALLE, VALORACIÓN CON MEDIAS ESTRELLAS Y NOTAS ----------
     function renderDetailStars(rating) {
       const track = document.getElementById('star-rating-track');
@@ -2211,6 +2215,13 @@
         btn.addEventListener('click', async () => {
           shelf.style.bgPreset = p.id;
           shelf.style.bgImage = null;
+          applyStyle();
+          renderStyleControls();
+          await saveStateToDB(appState);
+        });
+        presetsEl.appendChild(btn);
+      });
+
       const hasBg = Boolean(st.bgImage);
       document.getElementById('bg-thumb-card').classList.toggle('hidden', !hasBg);
       document.getElementById('btn-upload-bg').classList.toggle('hidden', hasBg);
@@ -2262,6 +2273,26 @@
       });
       document.getElementById('picker-cell-color').value = st.cellColor;
       document.getElementById('range-cell-opacity').value = st.cellOpacity;
+
+      // Patrones de fondo de balda / casilla
+      const patGrid = document.getElementById('pattern-grid');
+      patGrid.innerHTML = '';
+      PATTERNS.forEach(p => {
+        const active = st.pattern === p.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-2.5 rounded-2xl border flex items-center gap-2.5 text-left transition ${active ? 'border-ink bg-white shadow-sm' : 'border-black/10 bg-white/60'}`;
+        btn.innerHTML = `<span class="w-8 h-8 rounded-xl border border-black/10 shrink-0 ${p.cls}" style="background-color:${hexToRgba(st.cellColor, Math.max(0.5, st.cellOpacity))}"></span><span class="text-xs font-semibold text-ink">${p.name}</span>`;
+        btn.addEventListener('click', async () => {
+          shelf.style.pattern = p.id;
+          await saveStateToDB(appState);
+          renderStyleControls();
+          renderBookshelf();
+        });
+        patGrid.appendChild(btn);
+      });
+    }
+
     // ---------- 12. COMPRESIÓN RÁPIDA DE FOTO DE FONDO (iPhone 15 SAFE) ----------
     async function compressBackgroundImage(file) {
       const maxDim = 1440;
@@ -2402,7 +2433,11 @@
       document.getElementById('btn-add-book').addEventListener('click', () => openAddBookSheet(null));
 
       // Foto libro
-      document.getElementById('btn-pick-photo').addEventListener('click', () => document.getElementById('book-file-input').click());
+      document.getElementById('btn-pick-photo').addEventListener('click', () => {
+        const input = document.getElementById('book-file-input');
+        input.value = '';
+        input.click();
+      });
       document.getElementById('book-file-input').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -2447,6 +2482,62 @@
       });
       document.getElementById('btn-rotate-photo').addEventListener('click', () => {
         cropState.rotation = (cropState.rotation + 90) % 360;
+        drawCropCanvas();
+      });
+
+      document.getElementById('btn-save-book').addEventListener('click', async () => {
+        const shelf = getActiveShelf();
+        const shelfIndex = parseInt(document.getElementById('input-shelf-select').value, 10) || 0;
+        const title = document.getElementById('input-book-title').value.trim();
+        const date = document.getElementById('input-book-date').value.trim();
+        const note = document.getElementById('input-book-note').value.trim();
+        const tiltDeg = parseInt(document.getElementById('input-tilt-deg').value, 10) || 0;
+
+        if (editingBookId) {
+          const book = shelf.books.find(b => b.id === editingBookId);
+          if (!book) return;
+          if (cropState.img) {
+            book.imageData = exportCroppedImage();
+          }
+          book.shelfIndex = shelfIndex;
+          book.orientation = cropState.orientation;
+          book.thickness = cropState.thickness;
+          book.height = cropState.height;
+          book.tiltDeg = tiltDeg;
+          book.title = title;
+          book.date = date;
+          book.note = note;
+          await saveStateToDB(appState);
+          renderBookshelf();
+          closeAllSheets();
+          showToast('Cambios guardados');
+        } else {
+          if (!cropState.img) {
+            showToast('Primero elige o haz una foto');
+            return;
+          }
+          const imageData = exportCroppedImage();
+          shelf.books.push({
+            id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            shelfIndex,
+            orientation: cropState.orientation,
+            thickness: cropState.thickness,
+            height: cropState.height,
+            tiltDeg,
+            rating: 0,
+            title,
+            date,
+            note,
+            imageData,
+            isSample: false
+          });
+          await saveStateToDB(appState);
+          renderBookshelf();
+          closeAllSheets();
+          showToast('Libro añadido a tu estantería');
+        }
+      });
+
       // Detalle libro: estrellas (toque + arrastre horizontal) y notas
       const starTrack = document.getElementById('star-rating-track');
       let scrubbingStars = false;
@@ -2491,41 +2582,16 @@
       document.getElementById('btn-save-detail-note').addEventListener('click', () => saveActiveBookNote(true));
 
       document.getElementById('btn-move-left').addEventListener('click', () => moveBookInShelf(-1));
-      const bgFileInput = document.getElementById('bg-file-input');
-      const triggerBgPick = () => {
-        bgFileInput.value = '';
-        bgFileInput.click();
-      };
-      document.getElementById('btn-upload-bg').addEventListener('click', triggerBgPick);
-      document.getElementById('btn-change-bg-photo').addEventListener('click', triggerBgPick);
+      document.getElementById('btn-move-right').addEventListener('click', () => moveBookInShelf(1));
 
-      bgFileInput.addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
-        bgFileInput.value = '';
-        if (!file) return;
-        const spinner = document.getElementById('bg-loading-spinner');
-        spinner.classList.remove('hidden');
-        try {
-          const compressed = await compressBackgroundImage(file);
-          getActiveShelf().style.bgImage = compressed;
-          applyStyle();
-          renderStyleControls();
-          await saveStateToDB(appState);
-          showToast('Fondo actualizado');
-        } catch (err) {
-          showToast('No se pudo cargar la imagen');
-        } finally {
-          spinner.classList.add('hidden');
-        }
-      });
-
-      document.getElementById('btn-remove-bg-photo').addEventListener('click', () => {
-        bgFileInput.value = '';
-        getActiveShelf().style.bgImage = null;
-        applyStyle();
-        renderStyleControls();
-        saveStateToDB(appState);
-        showToast('Fondo eliminado');
+      document.getElementById('detail-shelf-select').addEventListener('change', async (e) => {
+        const shelf = getActiveShelf();
+        const book = shelf.books.find(b => b.id === activeDetailBookId);
+        if (!book) return;
+        book.shelfIndex = parseInt(e.target.value, 10) || 0;
+        await saveStateToDB(appState);
+        renderBookshelf();
+        showToast('Movido de balda');
       });
 
       document.getElementById('detail-bookshelf-select').addEventListener('change', async (e) => {
@@ -2577,27 +2643,41 @@
         });
       });
 
-      document.getElementById('btn-upload-bg').addEventListener('click', () => document.getElementById('bg-file-input').click());
-      document.getElementById('bg-file-input').addEventListener('change', async (e) => {
+      const bgFileInput = document.getElementById('bg-file-input');
+      const triggerBgPick = () => {
+        bgFileInput.value = '';
+        bgFileInput.click();
+      };
+      document.getElementById('btn-upload-bg').addEventListener('click', triggerBgPick);
+      document.getElementById('btn-change-bg-photo').addEventListener('click', triggerBgPick);
+
+      bgFileInput.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
+        bgFileInput.value = '';
         if (!file) return;
+        const spinner = document.getElementById('bg-loading-spinner');
+        spinner.classList.remove('hidden');
         try {
-          getActiveShelf().style.bgImage = await compressBackgroundImage(file);
-          await saveStateToDB(appState);
+          const compressed = await compressBackgroundImage(file);
+          getActiveShelf().style.bgImage = compressed;
+          applyStyle();
           renderStyleControls();
-          renderBookshelf();
+          await saveStateToDB(appState);
           showToast('Fondo actualizado');
         } catch (err) {
           showToast('No se pudo cargar la imagen');
+        } finally {
+          spinner.classList.add('hidden');
         }
       });
 
-      document.getElementById('btn-remove-bg-photo').addEventListener('click', async () => {
+      document.getElementById('btn-remove-bg-photo').addEventListener('click', () => {
+        bgFileInput.value = '';
         getActiveShelf().style.bgImage = null;
-        await saveStateToDB(appState);
+        applyStyle();
         renderStyleControls();
-        renderBookshelf();
-        showToast('Foto de fondo quitada');
+        saveStateToDB(appState);
+        showToast('Fondo eliminado');
       });
 
       document.getElementById('range-bg-blur').addEventListener('input', async (e) => {
