@@ -283,25 +283,25 @@
       outline-offset: -3px;
     }
 
-    /* Pastilla discreta de valoración en la estantería */
-    .book-rating-pill {
-      position: absolute;
-      bottom: 4px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(44, 37, 32, 0.76);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      color: #FDE68A;
-      font-size: 9px;
-      font-weight: 700;
-      line-height: 1;
-      padding: 2.5px 5px;
-      border-radius: 999px;
-      white-space: nowrap;
-      pointer-events: none;
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-      z-index: 4;
+    /* Selector de estrellas optimizado para móvil (iPhone / Safari) */
+    #star-rating-track {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .star-slot {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.12s ease;
+    }
+
+    .star-slot.is-active {
+      transform: scale(1.08);
     }
 
     .book-spine-visual {
@@ -718,8 +718,10 @@
           <span id="detail-rating-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100/80 text-amber-900 text-xs font-bold">Sin valorar</span>
         </div>
 
-        <div id="star-rating-track" class="flex items-center justify-center gap-1.5 py-1 touch-none select-none cursor-pointer" role="slider" aria-label="Valoración de 0 a 5 estrellas" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
-          <!-- 5 estrellas SVG generadas dinámicamente -->
+        <div class="flex justify-center">
+          <div id="star-rating-track" class="inline-flex flex-nowrap items-center justify-center py-1 touch-none select-none cursor-pointer" role="slider" aria-label="Valoración de 0 a 5 estrellas" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+            <!-- 5 estrellas SVG generadas una sola vez -->
+          </div>
         </div>
 
         <div class="flex items-center justify-center gap-2 pt-0.5">
@@ -1474,14 +1476,6 @@
       img.className = 'w-full h-full object-cover block pointer-events-none';
       visual.appendChild(img);
 
-      // Pastilla discreta de valoración si tiene estrellas
-      if (book.rating && book.rating > 0) {
-        const pill = document.createElement('span');
-        pill.className = 'book-rating-pill';
-        pill.textContent = `★ ${book.rating % 1 === 0 ? book.rating : book.rating.toFixed(1)}`;
-        visual.appendChild(pill);
-      }
-
       btn.appendChild(visual);
 
       // Pointer Events para arrastrar (inmediato en modo Ordenar o pulsación larga ~280ms)
@@ -2069,55 +2063,72 @@
     }
 
     // ---------- 10. DETALLE, VALORACIÓN CON MEDIAS ESTRELLAS Y NOTAS ----------
-    function renderDetailStars(rating) {
-      const track = document.getElementById('star-rating-track');
-      const badge = document.getElementById('detail-rating-badge');
-      const val = Math.max(0, Math.min(5, Math.round((rating || 0) * 2) / 2));
-
-      track.setAttribute('aria-valuenow', val);
-      badge.textContent = val > 0 ? `${val % 1 === 0 ? val : val.toFixed(1)} / 5` : 'Sin valorar';
+    function ensureDetailStarsBuilt(track) {
+      if (track.children.length === 5) return;
       track.innerHTML = '';
-
       for (let i = 1; i <= 5; i++) {
-        const fillType = val >= i ? 'full' : (val >= i - 0.5 ? 'half' : 'empty');
         const gradId = `star-grad-${i}`;
-        const wrap = document.createElement('div');
-        wrap.className = 'w-9 h-9 flex items-center justify-center transition-transform active:scale-90';
-        wrap.innerHTML = `
-          <svg width="32" height="32" viewBox="0 0 24 24" class="pointer-events-none drop-shadow-sm">
+        const slot = document.createElement('div');
+        slot.className = 'star-slot pointer-events-none';
+        slot.dataset.starIndex = i;
+        slot.innerHTML = `
+          <svg width="36" height="36" viewBox="0 0 24 24" class="pointer-events-none drop-shadow-sm">
             <defs>
               <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="50%" stop-color="#D99B26" />
                 <stop offset="50%" stop-color="#E7DDD3" />
               </linearGradient>
             </defs>
-            <path d="M12 2.4l2.92 5.92 6.53.95-4.72 4.6 1.12 6.5L12 17.3l-5.85 3.07 1.12-6.5-4.72-4.6 6.53-.95L12 2.4z"
-                  fill="${fillType === 'full' ? '#D99B26' : (fillType === 'half' ? `url(#${gradId})` : '#E7DDD3')}"
-                  stroke="${fillType === 'empty' ? '#D4C7B8' : '#C2861A'}"
-                  stroke-width="1" stroke-linejoin="round"/>
+            <path class="star-path" d="M12 2.4l2.92 5.92 6.53.95-4.72 4.6 1.12 6.5L12 17.3l-5.85 3.07 1.12-6.5-4.72-4.6 6.53-.95L12 2.4z"
+                  fill="#E7DDD3" stroke="#D4C7B8" stroke-width="1" stroke-linejoin="round"/>
           </svg>
         `;
-        track.appendChild(wrap);
+        track.appendChild(slot);
       }
     }
 
-    async function updateActiveBookRating(newRating) {
+    function renderDetailStars(rating) {
+      const track = document.getElementById('star-rating-track');
+      const badge = document.getElementById('detail-rating-badge');
+      const val = Math.max(0, Math.min(5, Math.round((rating || 0) * 2) / 2));
+
+      ensureDetailStarsBuilt(track);
+      track.setAttribute('aria-valuenow', val);
+      badge.textContent = val > 0 ? `${val % 1 === 0 ? val : val.toFixed(1)} / 5` : 'Sin valorar';
+
+      for (let i = 1; i <= 5; i++) {
+        const slot = track.children[i - 1];
+        const path = slot.querySelector('.star-path');
+        const fillType = val >= i ? 'full' : (val >= i - 0.5 ? 'half' : 'empty');
+        const gradId = `star-grad-${i}`;
+        path.setAttribute('fill', fillType === 'full' ? '#D99B26' : (fillType === 'half' ? `url(#${gradId})` : '#E7DDD3'));
+        path.setAttribute('stroke', fillType === 'empty' ? '#D4C7B8' : '#C2861A');
+        slot.classList.toggle('is-active', val > 0 && Math.ceil(val) === i);
+      }
+    }
+
+    async function updateActiveBookRating(newRating, persist = true) {
       const shelf = getActiveShelf();
       const book = shelf.books.find(b => b.id === activeDetailBookId);
-      if (!book) return;
+      if (!book) return false;
       const clamped = Math.max(0, Math.min(5, Math.round(newRating * 2) / 2));
-      if (book.rating === clamped) return;
-      book.rating = clamped;
-      renderDetailStars(clamped);
-      renderBookshelf();
-      await saveStateToDB(appState);
+      const changed = book.rating !== clamped;
+      if (changed) {
+        book.rating = clamped;
+        renderDetailStars(clamped);
+      }
+      if (persist && changed) {
+        await saveStateToDB(appState);
+      }
+      return changed;
     }
 
     function computeRatingFromPointer(clientX) {
       const track = document.getElementById('star-rating-track');
       const rect = track.getBoundingClientRect();
+      if (!rect.width) return 0;
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      return Math.ceil(ratio * 10) / 2;
+      return Math.max(0.5, Math.min(5, Math.ceil(ratio * 10) / 2));
     }
 
     function openBookDetail(bookId) {
@@ -2497,16 +2508,19 @@
           const book = shelf.books.find(b => b.id === editingBookId);
           if (!book) return;
           if (cropState.img) {
-            book.imageData = exportCroppedImage();
+            const updatedImg = exportCroppedImage();
+            if (updatedImg) book.imageData = updatedImg;
           }
-          book.shelfIndex = shelfIndex;
           book.orientation = cropState.orientation;
           book.thickness = cropState.thickness;
           book.height = cropState.height;
           book.tiltDeg = tiltDeg;
+          book.shelfIndex = shelfIndex;
           book.title = title;
           book.date = date;
           book.note = note;
+          book.isSample = false;
+          editingBookId = null;
           await saveStateToDB(appState);
           renderBookshelf();
           closeAllSheets();
@@ -2517,6 +2531,10 @@
             return;
           }
           const imageData = exportCroppedImage();
+          if (!imageData) {
+            showToast('No se pudo procesar la foto');
+            return;
+          }
           shelf.books.push({
             id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
             shelfIndex,
@@ -2534,24 +2552,66 @@
           await saveStateToDB(appState);
           renderBookshelf();
           closeAllSheets();
-          showToast('Libro añadido a tu estantería');
+          showToast('¡Añadido a tu estantería!');
         }
       });
 
-      // Detalle libro: estrellas (toque + arrastre horizontal) y notas
+      // Detalle libro: estrellas (toque exacto + arrastre horizontal fluido en iOS/móvil)
       const starTrack = document.getElementById('star-rating-track');
       let scrubbingStars = false;
-      starTrack.addEventListener('pointerdown', (e) => {
-        scrubbingStars = true;
-        starTrack.setPointerCapture(e.pointerId);
-        updateActiveBookRating(computeRatingFromPointer(e.clientX));
-      });
-      starTrack.addEventListener('pointermove', (e) => {
+      let starDirty = false;
+      let starPointerId = null;
+
+      function applyStarFromClientX(clientX) {
+        const shelf = getActiveShelf();
+        const book = shelf.books.find(b => b.id === activeDetailBookId);
+        if (!book) return;
+        const nextVal = computeRatingFromPointer(clientX);
+        if (book.rating !== nextVal) {
+          book.rating = nextVal;
+          starDirty = true;
+          renderDetailStars(nextVal);
+        }
+      }
+
+      function finishStarGesture() {
         if (!scrubbingStars) return;
-        updateActiveBookRating(computeRatingFromPointer(e.clientX));
+        scrubbingStars = false;
+        starPointerId = null;
+        if (starDirty) {
+          starDirty = false;
+          saveStateToDB(appState);
+        }
+      }
+
+      starTrack.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        scrubbingStars = true;
+        starDirty = false;
+        starPointerId = e.pointerId;
+        applyStarFromClientX(e.clientX);
       });
-      starTrack.addEventListener('pointerup', () => { scrubbingStars = false; });
-      starTrack.addEventListener('pointercancel', () => { scrubbingStars = false; });
+
+      starTrack.addEventListener('touchmove', (e) => {
+        if (scrubbingStars) e.preventDefault();
+      }, { passive: false });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!scrubbingStars || (starPointerId !== null && e.pointerId !== starPointerId)) return;
+        e.preventDefault();
+        applyStarFromClientX(e.clientX);
+      }, { passive: false });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!scrubbingStars || (starPointerId !== null && e.pointerId !== starPointerId)) return;
+        finishStarGesture();
+      });
+
+      window.addEventListener('pointercancel', (e) => {
+        if (!scrubbingStars || (starPointerId !== null && e.pointerId !== starPointerId)) return;
+        finishStarGesture();
+      });
 
       document.getElementById('btn-rating-minus').addEventListener('click', () => {
         const b = getActiveShelf().books.find(x => x.id === activeDetailBookId);
