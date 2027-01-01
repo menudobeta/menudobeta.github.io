@@ -228,6 +228,7 @@
       border-radius: 3px 3px 1px 1px;
       overflow: hidden;
       position: relative;
+      flex-shrink: 0;
       transform-origin: bottom center;
       box-shadow:
         inset 3px 0 6px rgba(255, 255, 255, 0.22),
@@ -239,6 +240,7 @@
       border-radius: 3px 5px 4px 2px;
       overflow: hidden;
       position: relative;
+      flex-shrink: 0;
       transform-origin: bottom center;
       box-shadow:
         inset 4px 0 6px rgba(255, 255, 255, 0.2),
@@ -250,11 +252,12 @@
       display: flex;
       align-items: flex-end;
       justify-content: center;
+      flex-shrink: 0;
       transform-origin: bottom center;
     }
 
     .deco-object-visual.with-shadow {
-      filter: drop-shadow(0 6px 8px rgba(32, 22, 16, 0.26));
+      filter: drop-shadow(0 6px 8px rgba(32, 22, 16, 0.24));
     }
 
     /* Envoltorio de stack (separa los objetos PNG superiores de los libros sin anidar botones) */
@@ -357,6 +360,127 @@
 
     body.reorder-mode .book-item:nth-child(2n) {
       animation-delay: 0.12s;
+    }
+
+    /* Modo Girar visual */
+    body.rotate-mode .book-item[data-kind="book"],
+    body.rotate-mode .book-item[data-kind="object"] {
+      touch-action: none;
+      cursor: grab;
+    }
+
+    body.rotate-mode .book-item[data-kind="book"]:active,
+    body.rotate-mode .book-item[data-kind="object"]:active {
+      transform: none;
+      cursor: grabbing;
+    }
+
+    body.rotate-mode .book-item[data-kind="book"] > div,
+    body.rotate-mode .book-item[data-kind="object"] > div {
+      outline: 1.5px dashed rgba(181, 91, 114, 0.48);
+      outline-offset: 2px;
+    }
+
+    body.rotate-mode .book-item.rotate-selected-book > div {
+      outline: 2.5px solid #B55B72;
+      outline-offset: 3px;
+      filter: drop-shadow(0 0 10px rgba(181, 91, 114, 0.35));
+    }
+
+    #rotate-visual-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 42;
+      pointer-events: none;
+      display: none;
+    }
+
+    #rotate-dial-wrap {
+      position: fixed;
+      width: 112px;
+      height: 112px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    #rotate-knob {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: #B55B72;
+      color: #FFFFFF;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 4px 14px rgba(45, 36, 30, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #rotate-knob:active {
+      cursor: grabbing;
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+
+    #rotate-knob.is-blocked {
+      background: #DC2626;
+    }
+
+    #rotate-knob.is-snapped {
+      background: #059669;
+    }
+
+    #rotate-angle-badge {
+      position: fixed;
+      transform: translate(-50%, -100%);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #FFFFFF;
+      background: rgba(45, 36, 30, 0.92);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #rotate-angle-badge.is-snapped {
+      background: #059669;
+    }
+
+    #rotate-angle-badge.is-blocked {
+      background: #DC2626;
+    }
+
+    #rotate-quick-bar {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
+      transform: translateX(-50%);
+      z-index: 44;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(45, 36, 30, 0.12);
+      box-shadow: 0 12px 28px rgba(32, 22, 16, 0.22);
+      max-width: calc(100vw - 24px);
+    }
+
+    #rotate-quick-bar.open {
+      display: flex;
     }
 
     /* Arrastre flotante, vista previa de hueco libre y etiqueta de acción */
@@ -567,8 +691,11 @@
         </button>
 
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="btn-toggle-reorder" type="button" class="px-3 py-2 rounded-2xl border text-xs font-semibold shadow-sm active:scale-95 transition bg-white/90 text-ink border-black/10">
+          <button id="btn-toggle-reorder" type="button" class="px-2.5 py-2 rounded-2xl border text-xs font-semibold shadow-sm active:scale-95 transition bg-white/90 text-ink border-black/10">
             Ordenar
+          </button>
+          <button id="btn-toggle-rotate" type="button" class="px-2.5 py-2 rounded-2xl border text-xs font-semibold shadow-sm active:scale-95 transition bg-white/90 text-ink border-black/10">
+            Girar
           </button>
           <button id="btn-open-style" type="button" aria-label="Personalizar estantería" class="w-9 h-9 rounded-2xl bg-white/90 border border-black/10 flex items-center justify-center shadow-sm active:scale-95 transition text-ink">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -598,6 +725,12 @@
         <p class="text-[11px] font-semibold leading-tight">Arrastra libros o PNGs libremente. Pon un lomo sobre otro para crear un stack.</p>
         <button id="btn-done-reorder" type="button" class="px-3 py-1 rounded-xl bg-white text-amber-700 text-xs font-bold shrink-0 active:scale-95">Listo</button>
       </div>
+
+      <!-- Banner activo en modo Girar -->
+      <div id="rotate-banner" class="hidden mt-2.5 bg-berry text-white rounded-2xl px-3.5 py-2 shadow-md flex items-center justify-between gap-2">
+        <p class="text-[11px] font-semibold leading-tight">Toca o arrastra cualquier libro para girarlo 360° con el indicador circular.</p>
+        <button id="btn-done-rotate" type="button" class="px-3 py-1 rounded-xl bg-white text-berry text-xs font-bold shrink-0 active:scale-95">Listo</button>
+      </div>
     </header>
 
     <!-- Contenedor principal de la estantería -->
@@ -616,6 +749,33 @@
   <div id="drag-ghost"></div>
   <div id="drop-slot-preview"></div>
   <div id="drag-action-badge"></div>
+
+  <!-- Indicador visual y controles rápidos del modo Girar -->
+  <div id="rotate-visual-overlay" aria-hidden="true">
+    <div id="rotate-dial-wrap">
+      <svg width="112" height="112" viewBox="0 0 112 112" class="overflow-visible">
+        <circle id="rotate-ring-circle" cx="56" cy="56" r="46" fill="rgba(181, 91, 114, 0.08)" stroke="#B55B72" stroke-width="2" stroke-dasharray="5 4" />
+        <!-- Marcas cardinales 0°, 90°, 180°, -90° -->
+        <line x1="56" y1="6" x2="56" y2="14" stroke="#B55B72" stroke-width="2" stroke-linecap="round" />
+        <line x1="106" y1="56" x2="98" y2="56" stroke="#B55B72" stroke-width="2" stroke-linecap="round" />
+        <line x1="56" y1="106" x2="56" y2="98" stroke="#B55B72" stroke-width="2" stroke-linecap="round" />
+        <line x1="6" y1="56" x2="14" y2="56" stroke="#B55B72" stroke-width="2" stroke-linecap="round" />
+        <!-- Brazo indicador del ángulo actual -->
+        <line id="rotate-arm-line" x1="56" y1="56" x2="56" y2="10" stroke="#B55B72" stroke-width="2.5" stroke-linecap="round" />
+        <circle cx="56" cy="56" r="4.5" fill="#FFFFFF" stroke="#B55B72" stroke-width="2.2" />
+      </svg>
+      <div id="rotate-knob" role="slider" aria-label="Girar libro">↻</div>
+    </div>
+    <div id="rotate-angle-badge">0°</div>
+  </div>
+
+  <div id="rotate-quick-bar" aria-label="Atajos de rotación">
+    <button type="button" data-rot-step="-90" class="rot-quick-btn px-2.5 py-1.5 rounded-full bg-cream border border-black/10 text-[11px] font-bold text-ink active:scale-95">−90°</button>
+    <button type="button" data-rot-set="0" class="rot-quick-btn px-2.5 py-1.5 rounded-full bg-cream border border-black/10 text-[11px] font-bold text-ink active:scale-95">0°</button>
+    <button type="button" data-rot-step="90" class="rot-quick-btn px-2.5 py-1.5 rounded-full bg-cream border border-black/10 text-[11px] font-bold text-ink active:scale-95">+90°</button>
+    <button type="button" data-rot-set="180" class="rot-quick-btn px-2.5 py-1.5 rounded-full bg-cream border border-black/10 text-[11px] font-bold text-ink active:scale-95">180°</button>
+    <span id="rotate-quick-readout" class="px-2 py-1 rounded-full bg-berry/15 text-berry text-[11px] font-extrabold min-w-[44px] text-center">0°</span>
+  </div>
 
   <!-- Aviso flotante (sin usar alert) -->
   <div id="toast" role="status" aria-live="polite"></div>
@@ -699,10 +859,10 @@
           </div>
           <div class="flex items-center justify-between bg-cream rounded-xl px-2.5 py-1">
             <span class="text-[11px] font-bold text-muted">Filas</span>
-            <div class="flex items-center gap-2">
-              <button id="btn-rows-minus" type="button" class="w-7 h-7 rounded-lg bg-white border border-black/10 font-bold text-sm">−</button>
-              <span id="style-rows-count" class="text-xs font-bold w-5 text-center">3</span>
-              <button id="btn-rows-plus" type="button" class="w-7 h-7 rounded-lg bg-white border border-black/10 font-bold text-sm">+</button>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-rows-minus" type="button" class="w-7 h-7 rounded-lg bg-white border border-black/10 text-xs font-bold flex items-center justify-center active:scale-90">−</button>
+              <span id="style-rows-count" class="w-5 text-center text-xs font-bold text-ink">3</span>
+              <button id="btn-rows-plus" type="button" class="w-7 h-7 rounded-lg bg-white border border-black/10 text-xs font-bold flex items-center justify-center active:scale-90">+</button>
             </div>
           </div>
         </div>
@@ -741,7 +901,7 @@
         <div class="space-y-2 pt-1">
           <div class="flex items-center gap-2">
             <span class="w-16 text-[11px] font-semibold text-muted">Desenfoque</span>
-            <input id="input-bg-blur" type="range" min="0" max="16" step="1" class="flex-1 accent-[#2D241E]" />
+            <input id="input-bg-blur" type="range" min="0" max="16" step="1" value="0" class="flex-1 accent-[#2D241E]" />
             <span id="bg-blur-label" class="w-9 text-right text-[11px] font-bold">0px</span>
           </div>
           <div class="flex items-center gap-2">
@@ -896,9 +1056,9 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <span class="w-16 text-xs font-semibold text-muted">Inclinación</span>
-            <input id="input-tilt-deg" type="range" min="-8" max="8" step="1" value="0" class="flex-1 accent-[#2D241E]" />
-            <span id="tilt-value-label" class="w-8 text-right text-xs font-bold">0°</span>
+            <span class="w-16 text-xs font-semibold text-muted">Rotación</span>
+            <input id="input-tilt-deg" type="range" min="-180" max="180" step="1" value="0" class="flex-1 accent-[#2D241E]" />
+            <span id="tilt-value-label" class="w-11 text-right text-xs font-bold">0°</span>
           </div>
         </div>
 
@@ -910,22 +1070,22 @@
             <button id="btn-obj-shadow" type="button" class="py-2 px-1 rounded-xl border text-[11px] font-bold transition">Sombra: Sí</button>
           </div>
           <div class="flex items-center gap-2">
-            <span class="w-16 text-xs font-semibold text-muted">Tamaño</span>
+            <span class="w-16 text-[11px] font-semibold text-muted">Tamaño</span>
             <input id="input-obj-height" type="range" min="40" max="180" step="2" value="100" class="flex-1 accent-[#2D241E]" />
-            <span id="obj-height-label" class="w-11 text-right text-xs font-bold">100px</span>
+            <span id="obj-height-label" class="w-10 text-right text-[11px] font-bold">100px</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="w-16 text-xs font-semibold text-muted">Inclinación</span>
+            <span class="w-16 text-[11px] font-semibold text-muted">Inclinación</span>
             <input id="input-obj-tilt" type="range" min="-15" max="15" step="1" value="0" class="flex-1 accent-[#2D241E]" />
-            <span id="obj-tilt-label" class="w-11 text-right text-xs font-bold">0°</span>
+            <span id="obj-tilt-label" class="w-10 text-right text-[11px] font-bold">0°</span>
           </div>
         </div>
       </div>
 
-      <!-- Sección de creación rápida de Stack -->
+      <!-- Sección Stack (pestaña Stack en Añadir) -->
       <div id="add-stack-section" class="hidden bg-white rounded-2xl p-3.5 border border-black/10 space-y-3">
         <div>
-          <span class="block text-xs font-bold text-ink mb-1.5">Alineación de la pila</span>
+          <span class="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">Alineación</span>
           <div class="grid grid-cols-3 gap-1.5">
             <button type="button" data-new-salign="stagger" class="new-salign-btn py-1.5 rounded-xl border text-xs font-semibold transition">Escalonado</button>
             <button type="button" data-new-salign="center" class="new-salign-btn py-1.5 rounded-xl border text-xs font-semibold transition">Centrado</button>
@@ -933,72 +1093,81 @@
           </div>
         </div>
         <div>
-          <span class="block text-xs font-bold text-ink mb-1.5">Elegir libros existentes (opcional)</span>
+          <span class="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">Libros sueltos (opcional)</span>
           <div id="new-stack-books-picker" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
         </div>
       </div>
 
-      <!-- Metadatos comunes -->
+      <!-- Datos comunes (título, fecha, nota, balda) -->
       <div class="bg-white rounded-2xl p-3.5 border border-black/10 space-y-2.5">
-        <div id="add-shelf-select-row" class="flex items-center justify-between gap-2">
-          <label for="input-shelf-select" class="text-xs font-semibold text-muted">Colocar en</label>
-          <select id="input-shelf-select" class="px-3 py-1.5 rounded-xl bg-cream border border-black/10 text-xs font-bold text-ink focus:outline-none"></select>
+        <div>
+          <label for="input-book-title" class="block text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Título o nombre (opcional)</label>
+          <input id="input-book-title" type="text" maxlength="60" placeholder="Ej: El Principito, Lámpara..."
+            class="w-full px-3 py-2 rounded-xl bg-cream border border-black/10 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ink/20" />
         </div>
-        <input id="input-book-title" type="text" maxlength="60" placeholder="Título (opcional)"
-          class="w-full px-3 py-2 rounded-xl bg-cream border border-black/10 text-sm focus:outline-none" />
-        <input id="input-book-date" type="text" maxlength="30" placeholder="Fecha o recuerdo breve (opcional)"
-          class="w-full px-3 py-2 rounded-xl bg-cream border border-black/10 text-xs focus:outline-none" />
-        <textarea id="input-book-note" rows="2" placeholder="Nota o comentario (opcional)"
-          class="w-full px-3 py-2 rounded-xl bg-cream border border-black/10 text-xs focus:outline-none resize-none"></textarea>
+        <div id="add-shelf-select-row" class="flex items-center justify-between gap-2">
+          <label for="input-shelf-select" class="text-xs font-semibold text-muted">Fila / casilla</label>
+          <select id="input-shelf-select" class="px-3 py-1.5 rounded-xl bg-cream border border-black/10 text-xs font-bold text-ink"></select>
+        </div>
+        <div>
+          <label for="input-book-date" class="block text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Fecha / etiqueta (opcional)</label>
+          <input id="input-book-date" type="text" maxlength="32" placeholder="Ej: Enero 2027, Regalo..."
+            class="w-full px-3 py-2 rounded-xl bg-cream border border-black/10 text-xs focus:outline-none focus:ring-2 focus:ring-ink/20" />
+        </div>
+        <div>
+          <label for="input-book-note" class="block text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Nota o reseña (opcional)</label>
+          <textarea id="input-book-note" rows="2" placeholder="Un recuerdo, frase o qué te pareció..."
+            class="w-full px-3 py-2 rounded-xl bg-cream border border-black/10 text-xs focus:outline-none focus:ring-2 focus:ring-ink/20 resize-none"></textarea>
+        </div>
       </div>
 
       <button id="btn-save-book" type="button" class="w-full py-3 rounded-2xl bg-ink text-cream text-sm font-bold shadow-md active:scale-[0.99] transition">
-        Guardar en estantería
+        Guardar
       </button>
     </div>
   </div>
 
-  <!-- PANEL 4: FICHA DETALLE (ESTRELLAS TÁCTILES, TAMAÑOS EN VIVO, NOTA, MOVER) -->
+  <!-- PANEL 4: FICHA DETALLE DE LIBRO / OBJETO -->
   <div id="sheet-detail" class="sheet-backdrop">
     <div class="sheet-panel px-4 pt-3 safe-bottom space-y-3.5">
       <div class="w-10 h-1 bg-black/15 rounded-full mx-auto"></div>
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <h2 id="detail-title" class="font-serif text-xl font-bold text-ink truncate">Título</h2>
-          <p id="detail-date" class="text-xs text-muted mt-0.5 hidden"></p>
+          <h2 id="detail-title" class="font-serif text-xl font-bold text-ink truncate">Sin título</h2>
+          <p id="detail-date" class="text-[11px] font-semibold text-muted mt-0.5 hidden"></p>
         </div>
         <button type="button" class="btn-close-sheet w-9 h-9 rounded-full bg-white border border-black/10 text-ink font-bold flex items-center justify-center shrink-0">✕</button>
       </div>
 
-      <div id="detail-img-wrap" class="w-full py-4 rounded-2xl flex items-center justify-center bg-cream/60">
+      <div id="detail-img-wrap" class="rounded-2xl p-4 flex items-center justify-center min-h-[150px] bg-cream/60">
         <img id="detail-img" alt="" class="max-h-52 rounded-xl shadow-xl object-contain bg-white" />
       </div>
 
-      <!-- Valoración 0-5 con medias estrellas (SOLO visible dentro de la ficha) -->
-      <div id="detail-rating-section" class="bg-white rounded-2xl p-3.5 border border-black/10 text-center space-y-2">
-        <div class="flex items-center justify-between px-1">
-          <span class="text-xs font-bold uppercase tracking-wider text-muted">Tu valoración</span>
+      <!-- Valoración con medias estrellas (solo dentro de la ficha de libros) -->
+      <div id="detail-rating-section" class="bg-white rounded-2xl p-3.5 border border-black/10 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">Valoración</span>
           <span id="detail-rating-text" class="text-xs font-bold text-amber-700">Sin valorar</span>
         </div>
         <div class="flex justify-center">
           <div id="detail-stars-row" role="slider" aria-label="Valoración en estrellas" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"></div>
         </div>
         <div class="flex items-center justify-center gap-2">
-          <button id="btn-rating-minus" type="button" class="px-3 py-1 rounded-xl bg-cream border border-black/10 text-xs font-bold active:scale-95">−0.5</button>
-          <button id="btn-rating-clear" type="button" class="px-3 py-1 rounded-xl bg-cream border border-black/10 text-xs font-semibold text-muted active:scale-95">Quitar (0)</button>
-          <button id="btn-rating-plus" type="button" class="px-3 py-1 rounded-xl bg-cream border border-black/10 text-xs font-bold active:scale-95">+0.5</button>
+          <button id="btn-rating-minus" type="button" class="px-3 py-1 rounded-xl bg-cream border border-black/10 text-xs font-bold text-ink active:scale-95">−0.5</button>
+          <button id="btn-rating-plus" type="button" class="px-3 py-1 rounded-xl bg-cream border border-black/10 text-xs font-bold text-ink active:scale-95">+0.5</button>
+          <button id="btn-rating-clear" type="button" class="px-3 py-1 rounded-xl bg-white border border-black/10 text-xs font-semibold text-muted active:scale-95">Quitar (0)</button>
         </div>
       </div>
 
       <!-- Controles en vivo para Libro -->
       <div id="detail-book-size-section" class="bg-white rounded-2xl p-3.5 border border-black/10 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-muted">Tamaño y posición</span>
-          <span id="detail-book-size-readout" class="text-[11px] font-bold text-ink">28 × 128 px</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">Tamaño y rotación</span>
+          <span id="detail-book-size-readout" class="text-[11px] font-bold text-muted">0 × 0 px</span>
         </div>
         <div class="flex items-center justify-between gap-2">
           <span id="detail-thickness-label" class="text-xs font-semibold text-muted">Grosor</span>
-          <div class="flex gap-1">
+          <div class="flex gap-1.5">
             <button type="button" data-dthick="thin" class="detail-thick-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Fino</button>
             <button type="button" data-dthick="medium" class="detail-thick-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Medio</button>
             <button type="button" data-dthick="thick" class="detail-thick-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Grueso</button>
@@ -1006,7 +1175,7 @@
         </div>
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-semibold text-muted">Altura</span>
-          <div class="flex gap-1">
+          <div class="flex gap-1.5">
             <button type="button" data-dheight="short" class="detail-height-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Bajo</button>
             <button type="button" data-dheight="medium" class="detail-height-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Medio</button>
             <button type="button" data-dheight="tall" class="detail-height-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition">Alto</button>
@@ -1017,13 +1186,13 @@
           <input id="detail-width-range" type="range" min="16" max="156" step="1" class="flex-1 accent-[#2D241E]" />
         </div>
         <div class="flex items-center gap-2">
-          <span class="w-16 text-[11px] font-semibold text-muted">Alto</span>
-          <input id="detail-height-range" type="range" min="72" max="180" step="1" class="flex-1 accent-[#2D241E]" />
+          <span class="w-16 text-[11px] font-semibold text-muted">Altura</span>
+          <input id="detail-height-range" type="range" min="70" max="200" step="2" class="flex-1 accent-[#2D241E]" />
         </div>
         <div class="flex items-center gap-2">
-          <span class="w-16 text-[11px] font-semibold text-muted">Inclinación</span>
-          <input id="detail-tilt-range" type="range" min="-10" max="10" step="1" class="flex-1 accent-[#2D241E]" />
-          <span id="detail-tilt-label" class="w-10 text-right text-[11px] font-bold">0°</span>
+          <span class="w-16 text-[11px] font-semibold text-muted">Rotación</span>
+          <input id="detail-tilt-range" type="range" min="-180" max="180" step="1" class="flex-1 accent-[#2D241E]" />
+          <span id="detail-tilt-label" class="w-11 text-right text-[11px] font-bold">0°</span>
         </div>
         <div class="flex items-center gap-2">
           <span class="w-16 text-[11px] font-semibold text-muted">Posición</span>
@@ -1339,6 +1508,7 @@
 
       let appState = null;
       let isReorderMode = false;
+      let isRotateMode = false;
       let selectedTemplateId = 'blush';
       let pendingImportData = null;
 
@@ -1411,6 +1581,21 @@
         autoScrollRaf: null
       };
 
+      const rotateState = {
+        selectedId: null,
+        dragging: false,
+        fromKnob: false,
+        useHorizontalFallback: false,
+        centerX: 0,
+        centerY: 0,
+        startX: 0,
+        startPointerAngle: 0,
+        startTilt: 0,
+        lastSnappedAngle: null,
+        blocked: false,
+        snapped: false
+      };
+
       // ---------- 3. UTILIDADES ----------
       function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, ch => ({
@@ -1462,6 +1647,7 @@
       function openSheet(id) {
         const el = document.getElementById(id);
         if (!el) return;
+        if (isRotateMode) setRotateMode(false);
         document.querySelectorAll('.sheet-backdrop.open').forEach(s => {
           if (s.id !== id) s.classList.remove('open');
         });
@@ -1660,7 +1846,7 @@
           customHeight: Number.isFinite(b.customHeight) && b.customHeight > 0 ? b.customHeight : null,
           customThickness: Number.isFinite(b.customThickness) && b.customThickness > 0 ? b.customThickness : null,
           customLength: Number.isFinite(b.customLength) && b.customLength > 0 ? b.customLength : null,
-          stackRotate: [0, 90, -90].includes(b.stackRotate) ? b.stackRotate : 90,
+          stackRotate: [0, 90, 180, -90].includes(b.stackRotate) ? b.stackRotate : 90,
           tiltDeg: Number.isFinite(b.tiltDeg) ? b.tiltDeg : 0,
           rating: Number.isFinite(b.rating) ? Math.max(0, Math.min(5, Math.round(b.rating * 2) / 2)) : 0,
           title: b.title || '',
@@ -1895,16 +2081,41 @@
       }
 
       function getTiltMetrics(visualW, visualH, tiltDeg) {
-        const deg = Number.isFinite(tiltDeg) ? Math.abs(tiltDeg) : 0;
-        if (deg < 0.1) return { tiltPad: 0, liftY: 0, totalH: visualH };
+        const rawDeg = Number.isFinite(tiltDeg) ? tiltDeg : 0;
+        const deg = ((rawDeg % 360) + 360) % 360;
+        if (deg < 0.1 || deg > 359.9) {
+          return { tiltPad: 0, boxW: visualW, shiftX: 0, liftY: 0, totalH: visualH };
+        }
         const rad = (deg * Math.PI) / 180;
         const sin = Math.sin(rad);
         const cos = Math.cos(rad);
-        const halfExtent = (visualW / 2) * cos + visualH * sin;
-        const tiltPad = Math.max(0, Math.ceil(halfExtent - visualW / 2) + 1);
-        const liftY = Math.ceil((visualW / 2) * sin);
-        const totalH = Math.ceil(visualH * cos + visualW * sin);
-        return { tiltPad, liftY, totalH };
+        const hw = visualW / 2;
+        // Proyección exacta de las 4 esquinas para soportar una vuelta completa de 360°
+        const corners = [
+          { x: -hw, y: -visualH },
+          { x: hw, y: -visualH },
+          { x: hw, y: 0 },
+          { x: -hw, y: 0 }
+        ];
+        let xMin = Infinity;
+        let xMax = -Infinity;
+        let yMin = Infinity;
+        let yMax = -Infinity;
+        for (let i = 0; i < corners.length; i++) {
+          const rx = corners[i].x * cos - corners[i].y * sin;
+          const ry = corners[i].x * sin + corners[i].y * cos;
+          if (rx < xMin) xMin = rx;
+          if (rx > xMax) xMax = rx;
+          if (ry < yMin) yMin = ry;
+          if (ry > yMax) yMax = ry;
+        }
+        const extraPx = Math.abs(sin) > 0.001 ? 1 : 0;
+        const boxW = Math.max(1, Math.ceil(xMax - xMin) + extraPx);
+        const tiltPad = Math.max(0, Math.ceil((boxW - visualW) / 2));
+        const shiftX = Math.round(-(xMin + xMax) / 2);
+        const liftY = Math.ceil(Math.max(0, yMax));
+        const totalH = Math.max(1, Math.ceil(yMax - yMin));
+        return { tiltPad, boxW, shiftX, liftY, totalH };
       }
 
       function getBookVisualSize(book, scale = 1) {
@@ -1943,7 +2154,7 @@
         const aspect = obj.objAspect && obj.objAspect > 0 ? obj.objAspect : 1;
         const w = Math.max(18, Math.min(Math.round(h * aspect), Math.round(190 * scale)));
         const tm = getTiltMetrics(w, h, obj.tiltDeg || 0);
-        return { w, h, boxW: w + tm.tiltPad * 2, liftY: tm.liftY, totalH: tm.totalH };
+        return { w, h, boxW: tm.boxW, shiftX: tm.shiftX, liftY: tm.liftY, totalH: tm.totalH };
       }
 
       function getStackBooksWidthAndHeight(stack, scale = 1) {
@@ -2066,21 +2277,21 @@
       }
 
       function getItemFootprint(item, scale = 1) {
-        if (!item) return { w: 32, h: 100, visualW: 32, visualH: 100, liftY: 0, tiltPad: 0 };
+        if (!item) return { w: 32, h: 100, visualW: 32, visualH: 100, shiftX: 0, liftY: 0, tiltPad: 0 };
         if (item.kind === 'object') {
           const h = Math.max(20, Math.round((item.objHeight || 100) * scale));
           const aspect = item.objAspect && item.objAspect > 0 ? item.objAspect : 1;
           const rawObjW = Math.max(18, Math.min(Math.round(h * aspect), Math.round(210 * scale)));
           const tm = getTiltMetrics(rawObjW, h, item.tiltDeg || 0);
-          return { w: rawObjW + tm.tiltPad * 2, h: tm.totalH, visualW: rawObjW, visualH: h, liftY: tm.liftY, tiltPad: tm.tiltPad };
+          return { w: tm.boxW, h: tm.totalH, visualW: rawObjW, visualH: h, shiftX: tm.shiftX, liftY: tm.liftY, tiltPad: tm.tiltPad };
         }
         if (item.kind === 'stack') {
           const lay = layoutTopObjectsOnStack(item, scale);
-          return { w: lay.stackW, h: lay.stackH, visualW: lay.stackW, visualH: lay.stackH, liftY: 0, tiltPad: 0 };
+          return { w: lay.stackW, h: lay.stackH, visualW: lay.stackW, visualH: lay.stackH, shiftX: 0, liftY: 0, tiltPad: 0 };
         }
         const { w, h } = getBookVisualSize(item, scale);
         const tm = getTiltMetrics(w, h, item.tiltDeg || 0);
-        return { w: w + tm.tiltPad * 2, h: tm.totalH, visualW: w, visualH: h, liftY: tm.liftY, tiltPad: tm.tiltPad };
+        return { w: tm.boxW, h: tm.totalH, visualW: w, visualH: h, shiftX: tm.shiftX, liftY: tm.liftY, tiltPad: tm.tiltPad };
       }
 
       function tryPackShelfAt(shelf, shelfIndex, item, desiredLogicalX, maxLogicalW, excludeIds = []) {
@@ -2471,6 +2682,17 @@
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             if (options.stopProp) e.stopPropagation();
 
+            if (isRotateMode) {
+              if (parentStackId || item.kind === 'stack') {
+                e.preventDefault();
+                showToast(item.kind === 'stack' ? 'Abre el stack para girar sus libros uno a uno' : 'Baja el objeto a la balda para girarlo aquí');
+                return;
+              }
+              e.preventDefault();
+              startVisualRotate(item.id, e.clientX, e.clientY, false);
+              return;
+            }
+
             const rect = visualSourceEl.getBoundingClientRect();
             dragState.bookId = item.id;
             dragState.parentStackId = parentStackId;
@@ -2496,7 +2718,7 @@
 
           handleEl.addEventListener('click', (e) => {
             if (options.stopProp) e.stopPropagation();
-            if (dragState.justDragged || isReorderMode) {
+            if (dragState.justDragged || isReorderMode || isRotateMode) {
               e.preventDefault();
               e.stopPropagation();
               return;
@@ -2509,7 +2731,7 @@
           const fp = getItemFootprint(item, scale);
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'book-item focus:outline-none';
+          btn.className = 'book-item focus:outline-none' + (isRotateMode && rotateState.selectedId === item.id ? ' rotate-selected-book' : '');
           btn.dataset.bookId = item.id;
           btn.dataset.kind = 'object';
           btn.style.left = `${placedX}px`;
@@ -2521,7 +2743,7 @@
           innerWrap.style.height = `${fp.visualH}px`;
           innerWrap.style.width = `${fp.visualW}px`;
           if (item.tiltDeg) {
-            innerWrap.style.transform = `translateY(-${fp.liftY}px) rotate(${item.tiltDeg}deg)`;
+            innerWrap.style.transform = `translate(${fp.shiftX}px, -${fp.liftY}px) rotate(${item.tiltDeg}deg)`;
           }
 
           const img = document.createElement('img');
@@ -2552,12 +2774,12 @@
           const img = document.createElement('img');
           img.src = sb.imageData;
           img.alt = sb.title || 'Libro apilado';
-          img.className = 'pointer-events-none block';
-          const rot = [0, 90, -90].includes(sb.stackRotate) ? sb.stackRotate : (sb.orientation === 'front' ? 0 : 90);
-          if (rot === 0) {
+          const rot = [0, 90, 180, -90].includes(sb.stackRotate) ? sb.stackRotate : (sb.orientation === 'front' ? 0 : 90);
+          if (rot === 0 || rot === 180) {
             img.style.width = '100%';
             img.style.height = '100%';
             img.style.objectFit = 'cover';
+            if (rot === 180) img.style.transform = 'rotate(180deg)';
           } else {
             img.style.position = 'absolute';
             img.style.top = '50%';
@@ -2602,7 +2824,7 @@
               vis.style.width = `${pt.w}px`;
               vis.style.height = `${pt.h}px`;
               if (pt.obj.tiltDeg) {
-                vis.style.transform = `translateY(-${pt.liftY}px) rotate(${pt.obj.tiltDeg}deg)`;
+                vis.style.transform = `translate(${pt.shiftX}px, -${pt.liftY}px) rotate(${pt.obj.tiltDeg}deg)`;
               }
 
               const img = document.createElement('img');
@@ -2658,7 +2880,7 @@
           const fp = getItemFootprint(book, scale);
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'book-item focus:outline-none';
+          btn.className = 'book-item focus:outline-none' + (isRotateMode && rotateState.selectedId === book.id ? ' rotate-selected-book' : '');
           btn.dataset.bookId = book.id;
           btn.dataset.kind = 'book';
           btn.dataset.orientation = book.orientation === 'front' ? 'front' : 'spine';
@@ -2672,7 +2894,7 @@
           visual.style.height = `${fp.visualH}px`;
           visual.style.transition = 'width 0.14s ease, height 0.14s ease';
           if (book.tiltDeg) {
-            visual.style.transform = `translateY(-${fp.liftY}px) rotate(${book.tiltDeg}deg)`;
+            visual.style.transform = `translate(${fp.shiftX}px, -${fp.liftY}px) rotate(${book.tiltDeg}deg)`;
           }
 
           const img = document.createElement('img');
@@ -3170,6 +3392,266 @@
         };
         window.addEventListener('pointerup', endHandler);
         window.addEventListener('pointercancel', endHandler);
+      }
+
+      // ---------- 9B. MODO GIRAR VISUAL (RUEDA 360° CON INDICADOR) ----------
+      function normalizeAngle180(deg) {
+        let a = Math.round(deg) % 360;
+        if (a > 180) a -= 360;
+        if (a <= -180) a += 360;
+        if (Object.is(a, -0)) a = 0;
+        return a;
+      }
+
+      function snapAngleIfClose(deg) {
+        const cardinals = [0, 90, -90, 180, -180];
+        for (let i = 0; i < cardinals.length; i++) {
+          const c = cardinals[i];
+          if (Math.abs(deg - c) <= 4) {
+            return { angle: c === -180 ? 180 : c, snapped: true };
+          }
+        }
+        return { angle: deg, snapped: false };
+      }
+
+      function clearRotateSelection() {
+        rotateState.selectedId = null;
+        rotateState.dragging = false;
+        rotateState.blocked = false;
+        rotateState.snapped = false;
+        document.getElementById('rotate-visual-overlay').style.display = 'none';
+        document.getElementById('rotate-quick-bar').classList.remove('open');
+        document.querySelectorAll('.rotate-selected-book').forEach(el => el.classList.remove('rotate-selected-book'));
+      }
+
+      function setRotateMode(on) {
+        if (on && isReorderMode) {
+          isReorderMode = false;
+          document.body.classList.remove('reorder-mode');
+          document.getElementById('reorder-banner').classList.add('hidden');
+          const rb = document.getElementById('btn-toggle-reorder');
+          rb.textContent = 'Ordenar';
+          rb.className = 'px-2.5 py-2 rounded-2xl border text-xs font-semibold shadow-sm active:scale-95 transition bg-white/90 text-ink border-black/10';
+        }
+        isRotateMode = on;
+        document.body.classList.toggle('rotate-mode', on);
+        document.getElementById('rotate-banner').classList.toggle('hidden', !on);
+        document.getElementById('btn-fab-add').classList.toggle('hidden', on);
+        const btn = document.getElementById('btn-toggle-rotate');
+        btn.textContent = on ? 'Listo' : 'Girar';
+        btn.className = `px-2.5 py-2 rounded-2xl border text-xs font-semibold shadow-sm active:scale-95 transition ${on ? 'bg-berry text-white border-berry' : 'bg-white/90 text-ink border-black/10'}`;
+        if (!on) {
+          clearRotateSelection();
+        }
+      }
+
+      function updateRotateVisualOverlay(blocked = false, snapped = false) {
+        const overlay = document.getElementById('rotate-visual-overlay');
+        const quickBar = document.getElementById('rotate-quick-bar');
+        if (!isRotateMode || !rotateState.selectedId) {
+          overlay.style.display = 'none';
+          quickBar.classList.remove('open');
+          return;
+        }
+        const shelf = getActiveShelf();
+        const item = shelf.books.find(b => b.id === rotateState.selectedId && b.kind !== 'stack');
+        const el = document.querySelector(`.book-item[data-book-id="${rotateState.selectedId}"]`);
+        if (!item || !el) {
+          clearRotateSelection();
+          return;
+        }
+
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const deg = normalizeAngle180(item.tiltDeg || 0);
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const ringR = 46;
+        const kx = 56 + Math.cos(rad) * ringR;
+        const ky = 56 + Math.sin(rad) * ringR;
+
+        const dial = document.getElementById('rotate-dial-wrap');
+        dial.style.left = `${cx}px`;
+        dial.style.top = `${cy}px`;
+
+        const arm = document.getElementById('rotate-arm-line');
+        arm.setAttribute('x2', String(kx.toFixed(1)));
+        arm.setAttribute('y2', String(ky.toFixed(1)));
+        const strokeColor = blocked ? '#DC2626' : (snapped ? '#059669' : '#B55B72');
+        arm.setAttribute('stroke', strokeColor);
+        document.getElementById('rotate-ring-circle').setAttribute('stroke', strokeColor);
+
+        const knob = document.getElementById('rotate-knob');
+        knob.style.left = `${kx}px`;
+        knob.style.top = `${ky}px`;
+        knob.classList.toggle('is-blocked', blocked);
+        knob.classList.toggle('is-snapped', !blocked && snapped);
+
+        const badge = document.getElementById('rotate-angle-badge');
+        badge.textContent = blocked ? `Límite (${deg}°)` : `${deg > 0 ? '+' : ''}${deg}°`;
+        badge.classList.toggle('is-blocked', blocked);
+        badge.classList.toggle('is-snapped', !blocked && snapped);
+        badge.style.left = `${Math.max(48, Math.min(window.innerWidth - 48, cx))}px`;
+        badge.style.top = `${Math.max(44, cy - 62)}px`;
+
+        document.getElementById('rotate-quick-readout').textContent = `${deg > 0 ? '+' : ''}${deg}°`;
+
+        overlay.style.display = 'block';
+        quickBar.classList.add('open');
+      }
+
+      function applyRotationToSelectedItem(rawTargetDeg, allowSnap = true) {
+        if (!rotateState.selectedId) return false;
+        const shelf = getActiveShelf();
+        const item = shelf.books.find(b => b.id === rotateState.selectedId && b.kind !== 'stack');
+        if (!item) return false;
+
+        let deg = normalizeAngle180(rawTargetDeg);
+        let snapped = false;
+        if (allowSnap) {
+          const res = snapAngleIfClose(deg);
+          deg = res.angle;
+          snapped = res.snapped;
+          if (snapped && rotateState.lastSnappedAngle !== deg) {
+            rotateState.lastSnappedAngle = deg;
+            try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
+          } else if (!snapped) {
+            rotateState.lastSnappedAngle = null;
+          }
+        }
+
+        if ((item.tiltDeg || 0) === deg) {
+          rotateState.blocked = false;
+          rotateState.snapped = snapped;
+          updateRotateVisualOverlay(false, snapped);
+          return true;
+        }
+
+        const prevTilt = item.tiltDeg || 0;
+        item.tiltDeg = deg;
+        const sIdx = item.shelfIndex || 0;
+        const maxW = getShelfMaxLogicalWidth(shelf, sIdx);
+        const pack = tryPackShelfAt(shelf, sIdx, item, item.posX || 0, maxW, [item.id]);
+        if (!pack) {
+          item.tiltDeg = prevTilt;
+          rotateState.blocked = true;
+          rotateState.snapped = false;
+          updateRotateVisualOverlay(true, false);
+          return false;
+        }
+
+        item.posX = pack.x;
+        if (pack.placements) applyPlacements(shelf, sIdx, pack.placements);
+        rotateState.blocked = false;
+        rotateState.snapped = snapped;
+        renderBookshelf();
+        updateRotateVisualOverlay(false, snapped);
+        scheduleSave();
+        return true;
+      }
+
+      function startVisualRotate(bookId, clientX, clientY, fromKnob) {
+        const shelf = getActiveShelf();
+        const item = shelf.books.find(b => b.id === bookId && b.kind !== 'stack');
+        const el = document.querySelector(`.book-item[data-book-id="${bookId}"]`);
+        if (!item || !el) return;
+
+        const changedSelection = rotateState.selectedId !== bookId;
+        rotateState.selectedId = bookId;
+        rotateState.dragging = true;
+        rotateState.fromKnob = fromKnob;
+        rotateState.startTilt = normalizeAngle180(item.tiltDeg || 0);
+        rotateState.startX = clientX;
+        rotateState.lastSnappedAngle = null;
+
+        const r = el.getBoundingClientRect();
+        rotateState.centerX = r.left + r.width / 2;
+        rotateState.centerY = r.top + r.height / 2;
+
+        const dist = Math.hypot(clientX - rotateState.centerX, clientY - rotateState.centerY);
+        rotateState.useHorizontalFallback = !fromKnob && dist < 16;
+        rotateState.startPointerAngle = Math.atan2(clientY - rotateState.centerY, clientX - rotateState.centerX) * (180 / Math.PI);
+
+        if (changedSelection) {
+          document.querySelectorAll('.rotate-selected-book').forEach(node => node.classList.remove('rotate-selected-book'));
+          el.classList.add('rotate-selected-book');
+        }
+        updateRotateVisualOverlay(false, false);
+      }
+
+      function setupGlobalRotateListeners() {
+        const knob = document.getElementById('rotate-knob');
+        knob.addEventListener('pointerdown', (e) => {
+          if (!isRotateMode || !rotateState.selectedId) return;
+          e.preventDefault();
+          e.stopPropagation();
+          startVisualRotate(rotateState.selectedId, e.clientX, e.clientY, true);
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!isRotateMode || !rotateState.dragging || !rotateState.selectedId) return;
+          if (rotateState.fromKnob) {
+            const ang = Math.atan2(e.clientY - rotateState.centerY, e.clientX - rotateState.centerX) * (180 / Math.PI) + 90;
+            applyRotationToSelectedItem(ang, true);
+          } else if (rotateState.useHorizontalFallback) {
+            const dx = e.clientX - rotateState.startX;
+            applyRotationToSelectedItem(rotateState.startTilt + dx * 1.35, true);
+          } else {
+            const curAng = Math.atan2(e.clientY - rotateState.centerY, e.clientX - rotateState.centerX) * (180 / Math.PI);
+            let delta = curAng - rotateState.startPointerAngle;
+            if (delta > 180) delta -= 360;
+            if (delta < -180) delta += 360;
+            applyRotationToSelectedItem(rotateState.startTilt + delta, true);
+          }
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+          if (isRotateMode && rotateState.dragging) e.preventDefault();
+        }, { passive: false });
+
+        const finishRotate = () => {
+          if (!rotateState.dragging) return;
+          rotateState.dragging = false;
+          if (rotateState.blocked) {
+            showLimitToast('No cabe a ese ángulo en esta fila');
+            rotateState.blocked = false;
+          }
+          updateRotateVisualOverlay(false, false);
+        };
+        window.addEventListener('pointerup', finishRotate);
+        window.addEventListener('pointercancel', finishRotate);
+
+        window.addEventListener('scroll', () => {
+          if (isRotateMode && rotateState.selectedId) updateRotateVisualOverlay(rotateState.blocked, rotateState.snapped);
+        }, { passive: true });
+
+        document.addEventListener('pointerdown', (e) => {
+          if (!isRotateMode || !rotateState.selectedId) return;
+          if (e.target.closest('.book-item') || e.target.closest('#rotate-knob') || e.target.closest('#rotate-quick-bar') || e.target.closest('header')) {
+            return;
+          }
+          clearRotateSelection();
+        });
+
+        document.querySelectorAll('.rot-quick-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!rotateState.selectedId) return;
+            const shelf = getActiveShelf();
+            const item = shelf.books.find(b => b.id === rotateState.selectedId && b.kind !== 'stack');
+            if (!item) return;
+            let target = 0;
+            if (btn.dataset.rotStep !== undefined) {
+              target = normalizeAngle180((item.tiltDeg || 0) + parseInt(btn.dataset.rotStep, 10));
+            } else {
+              target = parseInt(btn.dataset.rotSet, 10) || 0;
+            }
+            const ok = applyRotationToSelectedItem(target, false);
+            if (!ok) {
+              showLimitToast('No cabe con esa rotación en esta fila');
+              setTimeout(() => updateRotateVisualOverlay(false, false), 700);
+            }
+          });
+        });
       }
 
       // ---------- 10. GESTIÓN DE IMÁGENES, ENCUADRE Y RECORTADOR MANUAL ----------
@@ -4079,11 +4561,12 @@
           }
           const img = document.createElement('img');
           img.src = sb.imageData;
-          const rot = [0, 90, -90].includes(sb.stackRotate) ? sb.stackRotate : 90;
-          if (rot === 0) {
+          const rot = [0, 90, 180, -90].includes(sb.stackRotate) ? sb.stackRotate : 90;
+          if (rot === 0 || rot === 180) {
             img.style.width = '100%';
             img.style.height = '100%';
             img.style.objectFit = 'cover';
+            if (rot === 180) img.style.transform = 'rotate(180deg)';
           } else {
             img.style.position = 'absolute';
             img.style.top = '50%';
@@ -4164,8 +4647,9 @@
           rotBtn.className = 'w-7 h-7 rounded-lg bg-cream border border-black/10 text-xs font-bold';
           rotBtn.textContent = '↻';
           rotBtn.addEventListener('click', async () => {
-            const order = [90, -90, 0];
-            const next = order[(order.indexOf(sb.stackRotate) + 1) % order.length];
+            const order = [90, 180, -90, 0];
+            const cur = [0, 90, 180, -90].includes(sb.stackRotate) ? sb.stackRotate : 90;
+            const next = order[(order.indexOf(cur) + 1) % order.length];
             sb.stackRotate = next;
             await saveStateToDB(appState);
             renderBookshelf();
@@ -4482,7 +4966,10 @@
         window.addEventListener('resize', () => {
           clearTimeout(resizeTimer);
           resizeTimer = setTimeout(() => {
-            if (appState) renderBookshelf();
+            if (appState) {
+              renderBookshelf();
+              if (isRotateMode && rotateState.selectedId) updateRotateVisualOverlay(false, false);
+            }
           }, 120);
         });
 
@@ -4498,23 +4985,29 @@
         document.getElementById('btn-fab-add').addEventListener('click', () => openAddBookSheet(null));
 
         const setReorderMode = (on) => {
+          if (on && isRotateMode) setRotateMode(false);
           isReorderMode = on;
           document.body.classList.toggle('reorder-mode', on);
           document.getElementById('reorder-banner').classList.toggle('hidden', !on);
           const btn = document.getElementById('btn-toggle-reorder');
           btn.textContent = on ? 'Listo' : 'Ordenar';
-          btn.className = `px-3 py-2 rounded-2xl border text-xs font-semibold shadow-sm active:scale-95 transition ${on ? 'bg-amber-500 text-white border-amber-500' : 'bg-white/90 text-ink border-black/10'}`;
+          btn.className = `px-2.5 py-2 rounded-2xl border text-xs font-semibold shadow-sm active:scale-95 transition ${on ? 'bg-amber-500 text-white border-amber-500' : 'bg-white/90 text-ink border-black/10'}`;
         };
         document.getElementById('btn-toggle-reorder').addEventListener('click', () => setReorderMode(!isReorderMode));
         document.getElementById('btn-done-reorder').addEventListener('click', () => setReorderMode(false));
 
+        document.getElementById('btn-toggle-rotate').addEventListener('click', () => setRotateMode(!isRotateMode));
+        document.getElementById('btn-done-rotate').addEventListener('click', () => setRotateMode(false));
+
         document.getElementById('btn-mode-shelves').addEventListener('click', async () => {
+          if (isRotateMode) clearRotateSelection();
           const shelf = getActiveShelf();
           shelf.layoutMode = 'shelves';
           await saveStateToDB(appState);
           renderBookshelf();
         });
         document.getElementById('btn-mode-cubes').addEventListener('click', async () => {
+          if (isRotateMode) clearRotateSelection();
           const shelf = getActiveShelf();
           shelf.layoutMode = 'cubes';
           await saveStateToDB(appState);
@@ -5852,12 +6345,14 @@
           if (!stored) await saveStateToDB(appState);
           ensureDetailStarsDOM();
           setupGlobalDragListeners();
+          setupGlobalRotateListeners();
           bindEvents();
           renderBookshelf();
         } catch (err) {
           appState = createInitialAppState();
           ensureDetailStarsDOM();
           setupGlobalDragListeners();
+          setupGlobalRotateListeners();
           bindEvents();
           renderBookshelf();
           showToast('Modo seguro activado');
