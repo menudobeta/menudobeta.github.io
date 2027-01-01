@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Mi Estantería</title>
+
+  <!-- Meta tags PWA para iPhone / iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mi Estantería" />
+  <meta name="theme-color" content="#F7F1EB" />
+  <meta name="description" content="Tu estantería virtual íntima y aesthetic para guardar fotos de tus libros y recuerdos." />
+
+  <!-- Tipografías editoriales: Playfair Display + Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            cream: '#F7F1EB',
+            ink: '#2C2520',
+            muted: '#7A6E65',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 12px);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+      --shelf-color: #D8BFA6;
+      --shelf-dark: #B5997E;
+      --cell-bg: rgba(255, 250, 245, 0.72);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #2C2520;
+      background-color: #EAE2D9;
+      overscroll-behavior-y: none;
+    }
+
+    /* Marco limpio en escritorio, pantalla completa en móvil */
+    .app-frame {
+      position: relative;
+      width: 100%;
+      min-height: 100dvh;
+      margin: 0 auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 640px) {
+      body {
+        background: radial-gradient(circle at top, #F2EAE1 0%, #DFD4C8 100%);
+        padding: 20px 0;
+      }
+      .app-frame {
+        max-width: 440px;
+        min-height: calc(100dvh - 40px);
+        max-height: 920px;
+        border-radius: 42px;
+        box-shadow: 0 28px 70px rgba(44, 37, 32, 0.18), 0 0 0 8px rgba(255, 255, 255, 0.55);
+        overflow: hidden;
+      }
+    }
+
+    /* Fondo dinámico */
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background-size: cover;
+      background-position: center;
+      transition: background-color 0.35s ease, filter 0.25s ease;
+    }
+
+    .bg-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      transition: background-color 0.25s ease;
+    }
+
+    /* Glassmorphism cálido */
+    .glass {
+      background: rgba(255, 252, 248, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+    }
+
+    .glass-dark {
+      background: rgba(44, 37, 32, 0.75);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    /* =========================================
+       PATRONES DE ESTANTERÍA / CASILLAS
+       ========================================= */
+    .pattern-solid {
+      background-image: none;
+    }
+
+    .pattern-wood {
+      background-image:
+        repeating-linear-gradient(
+          90deg,
+          rgba(90, 58, 34, 0.04) 0px,
+          rgba(90, 58, 34, 0.04) 2px,
+          transparent 2px,
+          transparent 14px
+        ),
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.06) 0px,
+          rgba(255, 255, 255, 0.06) 1px,
+          transparent 1px,
+          transparent 22px
+        );
+    }
+
+    .pattern-gingham {
+      background-image:
+        linear-gradient(90deg, rgba(120, 95, 80, 0.11) 50%, transparent 50%),
+        linear-gradient(rgba(120, 95, 80, 0.11) 50%, transparent 50%);
+      background-size: 22px 22px;
+    }
+
+    .pattern-stripes {
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(100, 85, 75, 0.10) 0px,
+        rgba(100, 85, 75, 0.10) 3px,
+        transparent 3px,
+        transparent 16px
+      );
+    }
+
+    .pattern-dots {
+      background-image: radial-gradient(rgba(100, 85, 75, 0.18) 1.5px, transparent 1.5px);
+      background-size: 16px 16px;
+    }
+
+    .pattern-grid {
+      background-image:
+        linear-gradient(to right, rgba(100, 85, 75, 0.10) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(100, 85, 75, 0.10) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+
+    .pattern-terrazzo {
+      background-image:
+        radial-gradient(circle at 18% 28%, rgba(196, 122, 95, 0.22) 2.5px, transparent 3px),
+        radial-gradient(circle at 75% 20%, rgba(114, 140, 122, 0.24) 3px, transparent 3.5px),
+        radial-gradient(circle at 46% 72%, rgba(212, 168, 106, 0.26) 2.5px, transparent 3px),
+        radial-gradient(circle at 86% 78%, rgba(145, 118, 134, 0.22) 2px, transparent 2.5px),
+        radial-gradient(circle at 24% 84%, rgba(92, 82, 74, 0.18) 2px, transparent 2.5px);
+      background-size: 46px 46px;
+    }
+
+    /* =========================================
+       ESTANTERÍA: BALDAS CONTINUAS Y CASILLAS
+       ========================================= */
+    .shelf-unit {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .shelf-plank {
+      height: 14px;
+      border-radius: 6px;
+      position: relative;
+      box-shadow:
+        0 6px 12px rgba(44, 30, 20, 0.16),
+        inset 0 2px 2px rgba(255, 255, 255, 0.38),
+        inset 0 -3px 4px rgba(0, 0, 0, 0.16);
+      z-index: 5;
+    }
+
+    .cube-niche {
+      border-radius: 14px;
+      position: relative;
+      overflow: hidden;
+      box-shadow:
+        inset 0 8px 16px rgba(44, 30, 20, 0.10),
+        inset 0 -2px 6px rgba(255, 255, 255, 0.25),
+        0 4px 12px rgba(44, 30, 20, 0.08);
+    }
+
+    /* =========================================
+       LIBROS FÍSICOS REALISTAS
+       ========================================= */
+    .book-item {
+      position: relative;
+      flex-shrink: 0;
+      cursor: pointer;
+      transform-origin: bottom center;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+      user-select: none;
+    }
+
+    .book-item:hover {
+      transform: translateY(-4px) scale(1.02);
+      z-index: 10;
+    }
+
+    .book-item:active {
+      transform: translateY(-1px) scale(0.98);
+    }
+
+    .book-tilted {
+      transform: rotate(-6.5deg) translateX(3px);
+      margin-left: 6px;
+      margin-right: 6px;
+    }
+
+    .book-tilted:hover {
+      transform: rotate(-4deg) translateY(-4px) scale(1.02);
+    }
+
+    .book-spine-visual {
+      border-radius: 3px 3px 2px 2px;
+      overflow: hidden;
+      position: relative;
+      box-shadow:
+        -2px 0 4px rgba(0, 0, 0, 0.14),
+        3px 4px 10px rgba(32, 22, 16, 0.24);
+    }
+
+    /* Brillo cilíndrico realista de lomo */
+    .book-spine-visual::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.06) 18%,
+        rgba(0, 0, 0, 0.02) 55%,
+        rgba(0, 0, 0, 0.22) 100%
+      );
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    }
+
+    .book-front-visual {
+      border-radius: 3px 6px 6px 3px;
+      overflow: hidden;
+      position: relative;
+      box-shadow:
+        -3px 4px 12px rgba(32, 22, 16, 0.25),
+        2px 2px 5px rgba(32, 22, 16, 0.14);
+    }
+
+    /* Pliegue de portada + brillo editorial */
+    .book-front-visual::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0.18) 0%,
+        rgba(255, 255, 255, 0.22) 5%,
+        rgba(0, 0, 0, 0.06) 8%,
+        transparent 16%,
+        rgba(255, 255, 255, 0.08) 92%,
+        rgba(0, 0, 0, 0.12) 100%
+      );
+    }
+
+    /* Scrollbar invisible */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* =========================================
+       BOTTOM SHEETS ESTILO iOS
+       ========================================= */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(28, 22, 18, 0.38);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .bottom-sheet {
+      position: fixed;
+      left: 50%;
+      bottom: 0;
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      z-index: 50;
+      background: #FCF9F5;
+      border-radius: 28px 28px 0 0;
+      box-shadow: 0 -14px 40px rgba(32, 24, 18, 0.18);
+      transform: translate(-50%, 105%);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .bottom-sheet.open {
+      transform: translate(-50%, 0);
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4.5px;
+      border-radius: 999px;
+      background: rgba(44, 37, 32, 0.18);
+      margin: 10px auto 6px;
+      flex-shrink: 0;
+    }
+
+    /* Toast flotante */
+    .toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 14px);
+      left: 50%;
+      transform: translate(-50%, -24px);
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Range slider estilizado */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #E7DDD3;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #2C2520;
+      border: 2.5px solid #FCF9F5;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toast de notificaciones suaves -->
+  <div id="toast" class="toast glass-dark text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
+    <span id="toast-text">Guardado</span>
+  </div>
+
+  <!-- Contenedor principal (pantalla completa móvil / marco iPhone en escritorio) -->
+  <div id="app-frame" class="app-frame">
+    <!-- Capa de fondo personalizable -->
+    <div id="bg-layer" class="bg-layer"></div>
+    <div id="bg-overlay" class="bg-overlay"></div>
+
+    <!-- Contenido interactivo -->
+    <div class="relative z-10 flex flex-col flex-1 h-full" style="padding-top: var(--safe-top);">
+
+      <!-- CABECERA EDITORIAL -->
+      <header class="px-5 pt-3 pb-3 flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <h1 id="shelf-title"
+                class="font-serif text-2xl font-semibold tracking-tight text-ink truncate cursor-pointer select-none"
+                title="Toca para editar el título">
+              Mi Estantería
+            </h1>
+            <button id="btn-edit-title" aria-label="Editar título" class="p-1 rounded-full text-ink/50 hover:text-ink hover:bg-black/5 transition">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+          </div>
+          <p id="book-counter" class="text-xs font-medium text-ink/65 mt-0.5">0 libros guardados</p>
+        </div>
+
+        <!-- Acciones rápidas superiores -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-toggle-layout" class="glass px-3 py-2 rounded-full text-xs font-semibold text-ink flex items-center gap-1.5 shadow-sm active:scale-95 transition" title="Cambiar vista">
+            <span id="layout-icon"></span>
+            <span id="layout-label" class="hidden xs:inline">Baldas</span>
+          </button>
+
+          <button id="btn-open-style" aria-label="Personalizar estilo" class="glass p-2.5 rounded-full text-ink shadow-sm active:scale-95 transition" title="Estilo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          </button>
+
+          <button id="btn-open-settings" aria-label="Ajustes" class="glass p-2.5 rounded-full text-ink shadow-sm active:scale-95 transition" title="Ajustes">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ÁREA PRINCIPAL DE LA ESTANTERÍA -->
+      <main id="bookshelf-scroll" class="flex-1 overflow-y-auto no-scrollbar px-4 pt-2 pb-28">
+        <div id="bookshelf-container" class="space-y-5">
+          <!-- Las baldas o casillas se renderizan aquí dinámicamente -->
+        </div>
+
+        <!-- Botón discreto para añadir una nueva balda -->
+        <div class="mt-6 flex justify-center">
+          <button id="btn-add-shelf" class="glass px-4 py-2.5 rounded-full text-xs font-semibold text-ink/80 hover:text-ink flex items-center gap-1.5 shadow-sm active:scale-95 transition">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Añadir nueva balda
+          </button>
+        </div>
+      </main>
+
+      <!-- BOTÓN FLOTANTE "+" AESTHETIC -->
+      <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none w-full max-w-[440px] px-5 flex justify-end" style="padding-bottom: var(--safe-bottom);">
+        <button id="btn-add-book"
+                aria-label="Añadir libro"
+                class="pointer-events-auto w-14 h-14 rounded-full bg-ink text-cream shadow-xl shadow-black/20 flex items-center justify-center active:scale-90 hover:scale-105 transition border border-white/20">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backdrop compartido para Bottom Sheets -->
+  <div id="sheet-backdrop" class="sheet-backdrop"></div>
+
+  <!-- =========================================================
+       SHEET 1: AÑADIR / EDITAR LIBRO CON RECORTADOR INTERACTIVO
+       ========================================================= -->
+  <section id="sheet-add" class="bottom-sheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="px-5 pb-3 pt-1 flex items-center justify-between border-b border-black/5">
+      <h2 id="add-sheet-title" class="font-serif text-xl font-semibold text-ink">Añadir a tu estantería</h2>
+      <button class="btn-close-sheet p-1.5 rounded-full text-muted hover:bg-black/5" aria-label="Cerrar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="overflow-y-auto no-scrollbar px-5 py-4 space-y-5">
+      <!-- Paso 1: Elegir foto -->
+      <div>
+        <input id="book-file-input" type="file" accept="image/*" class="hidden" />
+        <button id="btn-pick-photo" type="button" class="w-full py-3.5 px-4 rounded-2xl border-2 border-dashed border-ink/20 bg-white/70 hover:bg-white flex items-center justify-center gap-2.5 text-sm font-semibold text-ink transition active:scale-[0.99]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          <span id="pick-photo-label">Hacer foto o elegir de la galería</span>
+        </button>
+      </div>
+
+      <!-- Selector de orientación: De perfil vs De frente -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" data-orient="spine" class="orient-btn p-3 rounded-2xl border text-left transition flex items-center gap-3">
+          <div class="w-4 h-9 rounded-sm bg-ink/80 shrink-0 shadow-sm"></div>
+          <div>
+            <div class="text-xs font-bold">De perfil</div>
+            <div class="text-[11px] opacity-70">Lomo vertical</div>
+          </div>
+        </button>
+        <button type="button" data-orient="front" class="orient-btn p-3 rounded-2xl border text-left transition flex items-center gap-3">
+          <div class="w-7 h-9 rounded-sm bg-ink/80 shrink-0 shadow-sm"></div>
+          <div>
+            <div class="text-xs font-bold">De frente</div>
+            <div class="text-[11px] opacity-70">Portada 2:3</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Opciones exclusivas de lomo (Grosor, Altura, Inclinación) -->
+      <div id="spine-options" class="space-y-3 bg-white/70 p-3.5 rounded-2xl border border-black/5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-muted">Grosor</span>
+          <div class="flex gap-1.5">
+            <button type="button" data-thickness="thin" class="thick-btn px-3 py-1 rounded-full text-xs font-medium border transition">Fino</button>
+            <button type="button" data-thickness="medium" class="thick-btn px-3 py-1 rounded-full text-xs font-medium border transition">Medio</button>
+            <button type="button" data-thickness="thick" class="thick-btn px-3 py-1 rounded-full text-xs font-medium border transition">Grueso</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-muted">Altura</span>
+          <div class="flex gap-1.5">
+            <button type="button" data-height="short" class="height-btn px-3 py-1 rounded-full text-xs font-medium border transition">Bajo</button>
+            <button type="button" data-height="medium" class="height-btn px-3 py-1 rounded-full text-xs font-medium border transition">Medio</button>
+            <button type="button" data-height="tall" class="height-btn px-3 py-1 rounded-full text-xs font-medium border transition">Alto</button>
+          </div>
+        </div>
+        <label class="flex items-center justify-between pt-1 cursor-pointer">
+          <span class="text-xs font-semibold text-muted">Ligeramente inclinado</span>
+          <input id="input-tilted" type="checkbox" class="w-4 h-4 accent-[#2C2520] rounded" />
+        </label>
+      </div>
+
+      <!-- Visor interactivo de recorte y encuadre (Canvas) -->
+      <div id="cropper-section" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-muted">Encuadra tu foto (arrastra para mover)</span>
+          <button id="btn-rotate-photo" type="button" class="text-xs font-semibold text-ink bg-white border border-black/10 px-2.5 py-1 rounded-full flex items-center gap-1 active:scale-95 transition">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            Rotar 90°
+          </button>
+        </div>
+
+        <div class="flex justify-center bg-[#EFE8E0] rounded-2xl p-4 border border-black/5 overflow-hidden">
+          <canvas id="crop-canvas" class="rounded-lg shadow-md touch-none cursor-grab active:cursor-grabbing bg-white"></canvas>
+        </div>
+
+        <div class="flex items-center gap-3 px-1">
+          <span class="text-[11px] font-semibold text-muted">Zoom</span>
+          <input id="crop-zoom" type="range" min="1" max="3" step="0.02" value="1" class="flex-1" />
+        </div>
+      </div>
+
+      <!-- Selector de balda -->
+      <div class="flex items-center justify-between bg-white/70 px-3.5 py-2.5 rounded-2xl border border-black/5">
+        <label for="input-shelf-select" class="text-xs font-semibold text-muted">Colocar en</label>
+        <select id="input-shelf-select" class="bg-transparent text-xs font-bold text-ink outline-none cursor-pointer"></select>
+      </div>
+
+      <!-- Campos 100% opcionales -->
+      <div class="space-y-2.5">
+        <input id="input-book-title" type="text" placeholder="Título (opcional)" maxlength="60"
+               class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-black/10 text-sm text-ink placeholder:text-muted/60 outline-none focus:border-ink/40" />
+        <textarea id="input-book-note" rows="2" placeholder="Una nota o recuerdo bonito (opcional)..." maxlength="240"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-black/10 text-sm text-ink placeholder:text-muted/60 outline-none focus:border-ink/40 resize-none"></textarea>
+      </div>
+
+      <button id="btn-save-book" type="button" class="w-full py-3.5 rounded-2xl bg-ink text-cream font-semibold text-sm shadow-md active:scale-[0.98] transition">
+        Guardar en la estantería
+      </button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SHEET 2: VER Y EDITAR LIBRO EXISTENTE
+       ========================================================= -->
+  <section id="sheet-detail" class="bottom-sheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="px-5 pb-3 pt-1 flex items-center justify-between border-b border-black/5">
+      <h2 id="detail-title" class="font-serif text-xl font-semibold text-ink truncate pr-2">Recuerdo</h2>
+      <button class="btn-close-sheet p-1.5 rounded-full text-muted hover:bg-black/5" aria-label="Cerrar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="overflow-y-auto no-scrollbar px-5 py-4 space-y-4">
+      <!-- Vista previa de la foto -->
+      <div class="flex justify-center py-2">
+        <img id="detail-img" src="" alt="Libro" class="max-h-64 rounded-xl shadow-xl object-contain bg-white" />
+      </div>
+
+      <p id="detail-note" class="text-sm text-ink/80 italic text-center font-serif px-2 hidden"></p>
+
+      <!-- Controles de posición rápidos -->
+      <div class="bg-white/80 rounded-2xl p-3 border border-black/5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-muted">Mover en la balda</span>
+          <div class="flex gap-2">
+            <button id="btn-move-left" class="px-3 py-1.5 rounded-xl bg-cream text-ink text-xs font-semibold border border-black/5 active:scale-95 transition">← Izquierda</button>
+            <button id="btn-move-right" class="px-3 py-1.5 rounded-xl bg-cream text-ink text-xs font-semibold border border-black/5 active:scale-95 transition">Derecha →</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-muted">Cambiar de balda</span>
+          <select id="detail-shelf-select" class="bg-cream px-3 py-1.5 rounded-xl text-xs font-semibold text-ink border border-black/5 outline-none"></select>
+        </div>
+      </div>
+
+      <!-- Acciones de edición y borrado -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btn-edit-book" class="py-3 rounded-2xl bg-ink text-cream text-xs font-semibold active:scale-95 transition">
+          Editar libro / foto
+        </button>
+        <button id="btn-delete-book" class="py-3 rounded-2xl bg-red-50 text-red-700 border border-red-200/70 text-xs font-semibold active:scale-95 transition">
+          Eliminar
+        </button>
+      </div>
+
+      <!-- Confirmación suave inline -->
+      <div id="delete-confirm-box" class="hidden p-3.5 rounded-2xl bg-red-50 border border-red-200 text-center space-y-2.5">
+        <p class="text-xs font-medium text-red-800">¿Seguro que quieres quitar este libro de tu estantería?</p>
+        <div class="flex justify-center gap-2">
+          <button id="btn-cancel-delete" class="px-4 py-1.5 rounded-full bg-white text-xs font-semibold text-ink border border-black/10">Cancelar</button>
+          <button id="btn-confirm-delete" class="px-4 py-1.5 rounded-full bg-red-600 text-xs font-semibold text-white">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SHEET 3: PERSONALIZACIÓN ESTÉTICA ("ESTILO")
+       ========================================================= -->
+  <section id="sheet-style" class="bottom-sheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="px-5 pb-3 pt-1 flex items-center justify-between border-b border-black/5">
+      <h2 class="font-serif text-xl font-semibold text-ink">Estilo y ambiente</h2>
+      <button class="btn-close-sheet p-1.5 rounded-full text-muted hover:bg-black/5" aria-label="Cerrar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="overflow-y-auto no-scrollbar px-5 py-4 space-y-6">
+      <!-- 1. Fondo de pantalla -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Fondo de la app</h3>
+          <button id="btn-remove-bg-photo" class="hidden text-xs font-semibold text-red-600">Quitar foto</button>
+        </div>
+
+        <input id="bg-file-input" type="file" accept="image/*" class="hidden" />
+        <button id="btn-upload-bg" class="w-full py-2.5 px-4 rounded-2xl bg-white border border-black/10 text-xs font-semibold text-ink flex items-center justify-center gap-2 active:scale-[0.99] transition">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+          Subir tu propia foto de fondo
+        </button>
+
+        <!-- Presets aesthetic -->
+        <div id="bg-presets" class="grid grid-cols-5 gap-2"></div>
+
+        <!-- Controles de desenfoque y velo (cuando hay foto) -->
+        <div id="bg-photo-controls" class="hidden bg-white/80 p-3 rounded-2xl border border-black/5 space-y-2.5">
+          <div class="flex items-center gap-3">
+            <span class="text-[11px] font-semibold text-muted w-20">Desenfoque</span>
+            <input id="range-bg-blur" type="range" min="0" max="16" step="1" class="flex-1" />
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-[11px] font-semibold text-muted w-20">Velo suave</span>
+            <input id="range-bg-overlay" type="range" min="0" max="0.65" step="0.05" class="flex-1" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Color de la madera / baldas -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Color de las baldas</h3>
+          <label class="flex items-center gap-1.5 text-[11px] font-semibold text-ink cursor-pointer">
+            <span>Libre</span>
+            <input id="picker-shelf-color" type="color" class="w-6 h-6 rounded-full border-0 bg-transparent cursor-pointer" />
+          </label>
+        </div>
+        <div id="shelf-palette" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 3. Color interior de las casillas / fondo de balda -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Interior de las casillas</h3>
+          <label class="flex items-center gap-1.5 text-[11px] font-semibold text-ink cursor-pointer">
+            <span>Libre</span>
+            <input id="picker-cell-color" type="color" class="w-6 h-6 rounded-full border-0 bg-transparent cursor-pointer" />
+          </label>
+        </div>
+        <div id="cell-palette" class="flex flex-wrap gap-2"></div>
+
+        <div class="flex items-center gap-3 pt-1">
+          <span class="text-[11px] font-semibold text-muted w-20">Opacidad</span>
+          <input id="range-cell-opacity" type="range" min="0" max="1" step="0.05" class="flex-1" />
+        </div>
+      </div>
+
+      <!-- 4. Patrón de las casillas / estantería -->
+      <div class="space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Patrón</h3>
+        <div id="pattern-grid" class="grid grid-cols-2 gap-2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SHEET 4: AJUSTES Y COPIA DE SEGURIDAD
+       ========================================================= -->
+  <section id="sheet-settings" class="bottom-sheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="px-5 pb-3 pt-1 flex items-center justify-between border-b border-black/5">
+      <h2 class="font-serif text-xl font-semibold text-ink">Ajustes</h2>
+      <button class="btn-close-sheet p-1.5 rounded-full text-muted hover:bg-black/5" aria-label="Cerrar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="overflow-y-auto no-scrollbar px-5 py-4 space-y-5">
+      <!-- Editar nombre -->
+      <div class="space-y-1.5">
+        <label for="settings-title-input" class="text-xs font-bold uppercase tracking-wider text-muted">Nombre de tu estantería</label>
+        <div class="flex gap-2">
+          <input id="settings-title-input" type="text" maxlength="32" class="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-black/10 text-sm text-ink outline-none" />
+          <button id="btn-save-title" class="px-4 py-2.5 rounded-xl bg-ink text-cream text-xs font-semibold active:scale-95 transition">Guardar</button>
+        </div>
+      </div>
+
+      <!-- Copia de seguridad -->
+      <div class="space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Copia de seguridad (iPhone)</h3>
+        <p class="text-xs text-muted leading-relaxed">Tus fotos se guardan de forma privada en este dispositivo. Exporta un archivo cuando quieras para no perder nunca tu biblioteca.</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-export-backup" class="py-3 px-3 rounded-2xl bg-white border border-black/10 text-xs font-semibold text-ink active:scale-95 transition">
+            Exportar (.json)
+          </button>
+          <button id="btn-import-backup" class="py-3 px-3 rounded-2xl bg-white border border-black/10 text-xs font-semibold text-ink active:scale-95 transition">
+            Importar copia
+          </button>
+          <input id="backup-file-input" type="file" accept="application/json,.json" class="hidden" />
+        </div>
+      </div>
+
+      <!-- Limpiar libros de ejemplo -->
+      <div id="sample-cleanup-wrap" class="pt-2 border-t border-black/5">
+        <button id="btn-clear-samples" class="w-full py-2.5 rounded-2xl bg-cream text-xs font-semibold text-muted hover:text-ink border border-black/5 active:scale-95 transition">
+          Limpiar libros de ejemplo
+        </button>
+      </div>
+
+      <p class="text-[11px] text-center text-muted/70 pt-1">
+        Consejo iPhone: en Safari toca <strong>Compartir → Añadir a pantalla de inicio</strong> para usarla como app.
+      </p>
+    </div>
+  </section>
+
+  <script>
+    /* =========================================================================
+       MI ESTANTERÍA — LÓGICA PRINCIPAL, INDEXEDDB Y RECORTADOR CANVAS
+       ========================================================================= */
+
+    // ---------- 1. CONSTANTES DE DISEÑO ----------
+    const BG_PRESETS = [
+      { id: 'cream', name: 'Crema', color: '#F7F1EB' },
+      { id: 'blush', name: 'Rosa', color: '#F4E3E4' },
+      { id: 'sage', name: 'Salvia', color: '#E4ECE5' },
+      { id: 'linen', name: 'Lino', color: '#EDE5DA' },
+      { id: 'night', name: 'Noche', color: '#2B2930' }
+    ];
+
+    const CURATED_COLORS = [
+      { name: 'Roble miel', hex: '#D8BFA6' },
+      { name: 'Nogal oscuro', hex: '#6B4E3D' },
+      { name: 'Marfil crema', hex: '#F6EFE7' },
+      { name: 'Rosa pastel', hex: '#E8C5C8' },
+      { name: 'Salvia', hex: '#B9CBBF' },
+      { name: 'Terracota', hex: '#C8856C' },
+      { name: 'Blanco nórdico', hex: '#FFFFFF' },
+      { name: 'Negro mate', hex: '#2E2B29' }
+    ];
+
+    const PATTERNS = [
+      { id: 'solid', name: 'Liso minimalista', cls: 'pattern-solid' },
+      { id: 'wood', name: 'Madera suave', cls: 'pattern-wood' },
+      { id: 'gingham', name: 'Cuadros Vichy', cls: 'pattern-gingham' },
+      { id: 'stripes', name: 'Rayas finas', cls: 'pattern-stripes' },
+      { id: 'dots', name: 'Topitos', cls: 'pattern-dots' },
+      { id: 'grid', name: 'Cuadrícula', cls: 'pattern-grid' },
+      { id: 'terrazzo', name: 'Terrazzo', cls: 'pattern-terrazzo' }
+    ];
+
+    const SPINE_DIMS = {
+      thin: { w: 26, cropW: 110 },
+      medium: { w: 36, cropW: 145 },
+      thick: { w: 48, cropW: 185 }
+    };
+
+    const HEIGHT_DIMS = {
+      short: { h: 124, cropH: 460 },
+      medium: { h: 144, cropH: 520 },
+      tall: { h: 162, cropH: 580 }
+    };
+
+    // ---------- 2. ALMACENAMIENTO INDEXEDDB CON FALLBACK ----------
+    const DB_NAME = 'MiEstanteriaDB';
+    const STORE_NAME = 'kv';
+    const STATE_KEY = 'app_state_v1';
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveStateToDB(data) {
+      try {
+        const db = await openDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(data, STATE_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        try {
+          localStorage.setItem(STATE_KEY, JSON.stringify(data));
+        } catch (e) {
+          console.warn('No se pudo persistir en localStorage:', e);
+        }
+      }
+    }
+
+    async function loadStateFromDB() {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (err) {
+        try {
+          const raw = localStorage.getItem(STATE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+    }
+
+    // ---------- 3. GENERADOR ARTÍSTICO DE LIBROS DE MUESTRA ----------
+    function createSampleBookImage({ orientation, bg, accent, text, author }) {
+      const canvas = document.createElement('canvas');
+      const isFront = orientation === 'front';
+      canvas.width = isFront ? 320 : 140;
+      canvas.height = isFront ? 480 : 520;
+      const ctx = canvas.getContext('2d');
+
+      // Fondo editorial con sutil textura
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Detalles decorativos
+      ctx.fillStyle = accent;
+      if (isFront) {
+        ctx.fillRect(26, 26, canvas.width - 52, 4);
+        ctx.fillRect(26, canvas.height - 30, canvas.width - 52, 4);
+        ctx.beginPath();
+        ctx.arc(canvas.width / 2, canvas.height * 0.62, 54, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.25;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = '#FDFBF7';
+        ctx.textAlign = 'center';
+        ctx.font = '600 34px Georgia, serif';
+        const words = text.split(' ');
+        let y = 135;
+        words.forEach((w) => {
+          ctx.fillText(w, canvas.width / 2, y);
+          y += 42;
+        });
+
+        ctx.font = '500 16px sans-serif';
+        ctx.globalAlpha = 0.85;
+        ctx.fillText(author.toUpperCase(), canvas.width / 2, canvas.height - 62);
+      } else {
+        // Bandas de lomo clásico
+        ctx.fillRect(0, 44, canvas.width, 10);
+        ctx.fillRect(0, canvas.height - 54, canvas.width, 10);
+
+        ctx.save();
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = '#FDFBF7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 28px Georgia, serif';
+        ctx.fillText(text, 0, 0);
+        ctx.restore();
+      }
+
+      return canvas.toDataURL('image/jpeg', 0.82);
+    }
+
+    function buildInitialState() {
+      const samples = [
+        {
+          id: 'sample-1', shelfIndex: 0, orientation: 'spine', thickness: 'medium', height: 'tall', tilted: false, isSample: true,
+          title: 'Orgullo y Prejuicio', note: 'Uno de esos libros a los que siempre apetece volver.',
+          imageData: createSampleBookImage({ orientation: 'spine', bg: '#7E8F7C', accent: '#E8DFD1', text: 'Orgullo y Prejuicio' })
+        },
+        {
+          id: 'sample-2', shelfIndex: 0, orientation: 'front', thickness: 'medium', height: 'medium', tilted: false, isSample: true,
+          title: 'Tardes de Otoño', note: 'Leído con un café calentito junto a la ventana.',
+          imageData: createSampleBookImage({ orientation: 'front', bg: '#C57B63', accent: '#F4DFD4', text: 'Tardes de Otoño', author: 'Edición Especial' })
+        },
+        {
+          id: 'sample-3', shelfIndex: 0, orientation: 'spine', thickness: 'thick', height: 'medium', tilted: false, isSample: true,
+          title: 'Cien Años', note: '',
+          imageData: createSampleBookImage({ orientation: 'spine', bg: '#3E4C5E', accent: '#D9C39E', text: 'Cien Años' })
+        },
+        {
+          id: 'sample-4', shelfIndex: 0, orientation: 'spine', thickness: 'thin', height: 'short', tilted: true, isSample: true,
+          title: 'Poemas', note: '',
+          imageData: createSampleBookImage({ orientation: 'spine', bg: '#C9A26B', accent: '#FFF7EB', text: 'Poemas' })
+        },
+        {
+          id: 'sample-5', shelfIndex: 1, orientation: 'front', thickness: 'medium', height: 'medium', tilted: false, isSample: true,
+          title: 'Verano en Roma', note: 'Puedes subir también una foto familiar o de un viaje.',
+          imageData: createSampleBookImage({ orientation: 'front', bg: '#B9848C', accent: '#F8E6E9', text: 'Verano en Roma', author: 'Recuerdos' })
+        },
+        {
+          id: 'sample-6', shelfIndex: 1, orientation: 'spine', thickness: 'medium', height: 'tall', tilted: false, isSample: true,
+          title: 'El Alquimista', note: '',
+          imageData: createSampleBookImage({ orientation: 'spine', bg: '#5B4B44', accent: '#DFC7A7', text: 'El Alquimista' })
+        }
+      ];
+
+      return {
+        title: 'Mi Estantería',
+        layoutMode: 'shelves', // 'shelves' | 'cubes'
+        shelvesCount: 3,
+        books: samples,
+        style: {
+          bgPreset: 'cream',
+          bgImage: null,
+          bgBlur: 2,
+          bgOverlay: 0.15,
+          shelfColor: '#D8BFA6',
+          cellColor: '#FFFBF7',
+          cellOpacity: 0.72,
+          pattern: 'solid'
+        }
+      };
+    }
+
+    // ---------- 4. ESTADO GLOBAL DE LA APP ----------
+    let state = null;
+    let activeDetailBookId = null;
+    let editingBookId = null;
+
+    // Estado del editor/recortador de imagen
+    const cropState = {
+      img: null,
+      orientation: 'spine',
+      thickness: 'medium',
+      height: 'medium',
+      zoom: 1,
+      rotation: 0,
+      offsetX: 0,
+      offsetY: 0,
+      dragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    // ---------- 5. UTILIDADES UI ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = (hex || '#FFFFFF').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      const num = parseInt(full, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function darkenHex(hex, percent = 16) {
+      const clean = (hex || '#D8BFA6').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      const num = parseInt(full, 16);
+      const r = Math.max(0, Math.floor(((num >> 16) & 255) * (1 - percent / 100)));
+      const g = Math.max(0, Math.floor(((num >> 8) & 255) * (1 - percent / 100)));
+      const b = Math.max(0, Math.floor((num & 255) * (1 - percent / 100)));
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function openSheet(id) {
+      closeAllSheets();
+      document.getElementById('sheet-backdrop').classList.add('open');
+      const sheet = document.getElementById(id);
+      sheet.classList.add('open');
+      sheet.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeAllSheets() {
+      document.getElementById('sheet-backdrop').classList.remove('open');
+      document.querySelectorAll('.bottom-sheet').forEach((s) => {
+        s.classList.remove('open');
+        s.setAttribute('aria-hidden', 'true');
+      });
+    }
+
+    // ---------- 6. RENDERIZADO DE ESTILOS Y FONDO ----------
+    function applyStyle() {
+      const st = state.style;
+      const bgLayer = document.getElementById('bg-layer');
+      const bgOverlay = document.getElementById('bg-overlay');
+      const preset = BG_PRESETS.find(p => p.id === st.bgPreset) || BG_PRESETS[0];
+
+      if (st.bgImage) {
+        bgLayer.style.backgroundImage = `url(${st.bgImage})`;
+        bgLayer.style.backgroundColor = preset.color;
+        bgLayer.style.filter = `blur(${st.bgBlur}px) scale(1.06)`;
+        bgOverlay.style.backgroundColor = `rgba(255, 250, 245, ${st.bgOverlay})`;
+      } else {
+        bgLayer.style.backgroundImage = 'none';
+        bgLayer.style.backgroundColor = preset.color;
+        bgLayer.style.filter = 'none';
+        bgOverlay.style.backgroundColor = 'transparent';
+      }
+
+      // Contraste de cabecera si es modo noche sin foto
+      const isDarkBg = !st.bgImage && st.bgPreset === 'night';
+      const titleEl = document.getElementById('shelf-title');
+      const counterEl = document.getElementById('book-counter');
+      titleEl.classList.toggle('text-cream', isDarkBg);
+      titleEl.classList.toggle('text-ink', !isDarkBg);
+      counterEl.classList.toggle('text-cream/75', isDarkBg);
+      counterEl.classList.toggle('text-ink/65', !isDarkBg);
+
+      document.documentElement.style.setProperty('--shelf-color', st.shelfColor);
+      document.documentElement.style.setProperty('--shelf-dark', darkenHex(st.shelfColor, 18));
+      document.documentElement.style.setProperty('--cell-bg', hexToRgba(st.cellColor, st.cellOpacity));
+    }
+
+    // ---------- 7. RENDERIZADO DE LA ESTANTERÍA ----------
+    function renderBookshelf() {
+      applyStyle();
+
+      document.getElementById('shelf-title').textContent = state.title;
+      const count = state.books.length;
+      document.getElementById('book-counter').textContent = count === 1 ? '1 libro guardado' : `${count} libros guardados`;
+
+      // Icono de modo de vista
+      const isCubes = state.layoutMode === 'cubes';
+      document.getElementById('layout-label').textContent = isCubes ? 'Casillas' : 'Baldas';
+      document.getElementById('layout-icon').innerHTML = isCubes
+        ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`
+        : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h18M3 14h18M3 21h18"/></svg>`;
+
+      const container = document.getElementById('bookshelf-container');
+      container.innerHTML = '';
+
+      const patternObj = PATTERNS.find(p => p.id === state.style.pattern) || PATTERNS[0];
+      const cellBg = hexToRgba(state.style.cellColor, state.style.cellOpacity);
+      const shelfBg = `linear-gradient(180deg, ${state.style.shelfColor} 0%, ${darkenHex(state.style.shelfColor, 14)} 100%)`;
+
+      if (!isCubes) {
+        // MODO A: BALDAS CONTINUAS
+        for (let i = 0; i < state.shelvesCount; i++) {
+          const shelfBooks = state.books.filter(b => b.shelfIndex === i);
+          const wrapper = document.createElement('div');
+          wrapper.className = 'shelf-unit';
+
+          const back = document.createElement('div');
+          back.className = `px-3.5 pt-5 pb-0 min-h-[176px] flex items-end gap-1.5 overflow-x-auto no-scrollbar rounded-t-2xl ${patternObj.cls}`;
+          back.style.backgroundColor = cellBg;
+          back.style.border = `1px solid rgba(44, 37, 32, 0.06)`;
+          back.style.borderBottom = 'none';
+
+          if (shelfBooks.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'w-full text-center pb-8 text-xs font-medium text-ink/40 select-none';
+            empty.textContent = `Balda ${i + 1} · Toca + para añadir un libro`;
+            back.appendChild(empty);
+          } else {
+            shelfBooks.forEach(book => back.appendChild(createBookElement(book)));
+          }
+
+          const plank = document.createElement('div');
+          plank.className = 'shelf-plank w-full';
+          plank.style.background = shelfBg;
+
+          wrapper.appendChild(back);
+          wrapper.appendChild(plank);
+          container.appendChild(wrapper);
+        }
+      } else {
+        // MODO B: CASILLAS / CUBOS AESTHETIC
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-2 gap-3 p-2.5 rounded-3xl shadow-md';
+        grid.style.background = shelfBg;
+
+        const totalNiches = Math.max(state.shelvesCount * 2, 4);
+        for (let i = 0; i < totalNiches; i++) {
+          const nicheBooks = state.books.filter(b => b.shelfIndex === i);
+          const niche = document.createElement('div');
+          niche.className = `cube-niche min-h-[172px] px-2.5 pt-4 pb-2 flex items-end justify-center gap-1 overflow-x-auto no-scrollbar ${patternObj.cls}`;
+          niche.style.backgroundColor = cellBg;
+
+          if (nicheBooks.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'text-[11px] font-medium text-ink/35 pb-6 text-center select-none';
+            empty.textContent = `Casilla ${i + 1}`;
+            niche.appendChild(empty);
+          } else {
+            nicheBooks.forEach(book => niche.appendChild(createBookElement(book, true)));
+          }
+          grid.appendChild(niche);
+        }
+        container.appendChild(grid);
+      }
+
+      // Mostrar u ocultar botón de limpiar ejemplos
+      const hasSamples = state.books.some(b => b.isSample);
+      document.getElementById('sample-cleanup-wrap').classList.toggle('hidden', !hasSamples);
+    }
+
+    function createBookElement(book, compact = false) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'book-item focus:outline-none';
+      if (book.orientation === 'spine' && book.tilted) {
+        btn.classList.add('book-tilted');
+      }
+      btn.setAttribute('aria-label', book.title || 'Ver libro');
+
+      const visual = document.createElement('div');
+      const scale = compact ? 0.86 : 1;
+
+      if (book.orientation === 'front') {
+        visual.className = 'book-front-visual';
+        visual.style.width = `${Math.round(92 * scale)}px`;
+        visual.style.height = `${Math.round(138 * scale)}px`;
+      } else {
+        const w = (SPINE_DIMS[book.thickness] || SPINE_DIMS.medium).w;
+        const h = (HEIGHT_DIMS[book.height] || HEIGHT_DIMS.medium).h;
+        visual.className = 'book-spine-visual';
+        visual.style.width = `${Math.round(w * scale)}px`;
+        visual.style.height = `${Math.round(h * scale)}px`;
+      }
+
+      const img = document.createElement('img');
+      img.src = book.imageData;
+      img.alt = book.title || 'Libro';
+      img.className = 'w-full h-full object-cover block pointer-events-none';
+      visual.appendChild(img);
+
+      btn.appendChild(visual);
+      btn.addEventListener('click', () => openBookDetail(book.id));
+      return btn;
+    }
+
+    // ---------- 8. RECORTADOR INTERACTIVO EN CANVAS (CROP & ZOOM) ----------
+    function getCropTargetSize() {
+      if (cropState.orientation === 'front') {
+        return { w: 200, h: 300, outW: 400, outH: 600 };
+      }
+      const sw = (SPINE_DIMS[cropState.thickness] || SPINE_DIMS.medium).cropW;
+      const sh = (HEIGHT_DIMS[cropState.height] || HEIGHT_DIMS.medium).cropH;
+      const previewH = 260;
+      const previewW = Math.round((sw / sh) * previewH);
+      return { w: previewW, h: previewH, outW: sw * 2, outH: sh * 2 };
+    }
+
+    function drawCropCanvas() {
+      const canvas = document.getElementById('crop-canvas');
+      if (!cropState.img) return;
+      const { w, h } = getCropTargetSize();
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+
+      const img = cropState.img;
+      const isRotated90 = Math.abs(cropState.rotation % 180) === 90;
+      const imgW = isRotated90 ? img.height : img.width;
+      const imgH = isRotated90 ? img.width : img.height;
+
+      const baseScale = Math.max(w / imgW, h / imgH);
+      const scale = baseScale * cropState.zoom;
+
+      ctx.save();
+      ctx.translate(w / 2 + cropState.offsetX, h / 2 + cropState.offsetY);
+      ctx.rotate((cropState.rotation * Math.PI) / 180);
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      ctx.restore();
+    }
+
+    function exportCroppedImage() {
+      if (!cropState.img) return null;
+      const { w, h, outW, outH } = getCropTargetSize();
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const ctx = outCanvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, outW, outH);
+
+      const img = cropState.img;
+      const isRotated90 = Math.abs(cropState.rotation % 180) === 90;
+      const imgW = isRotated90 ? img.height : img.width;
+      const imgH = isRotated90 ? img.width : img.height;
+
+      const baseScale = Math.max(outW / imgW, outH / imgH);
+      const scale = baseScale * cropState.zoom;
+      const ratioX = outW / w;
+      const ratioY = outH / h;
+
+      ctx.save();
+      ctx.translate(outW / 2 + cropState.offsetX * ratioX, outH / 2 + cropState.offsetY * ratioY);
+      ctx.rotate((cropState.rotation * Math.PI) / 180);
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      ctx.restore();
+
+      return outCanvas.toDataURL('image/jpeg', 0.82);
+    }
+
+    function setupCropperEvents() {
+      const canvas = document.getElementById('crop-canvas');
+
+      const startDrag = (x, y) => {
+        cropState.dragging = true;
+        cropState.lastX = x;
+        cropState.lastY = y;
+      };
+
+      const moveDrag = (x, y) => {
+        if (!cropState.dragging) return;
+        cropState.offsetX += x - cropState.lastX;
+        cropState.offsetY += y - cropState.lastY;
+        cropState.lastX = x;
+        cropState.lastY = y;
+        drawCropCanvas();
+      };
+
+      const endDrag = () => { cropState.dragging = false; };
+
+      canvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+      window.addEventListener('mouseup', endDrag);
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          e.preventDefault();
+          startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && cropState.dragging) {
+          e.preventDefault();
+          moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', endDrag);
+    }
+
+    // ---------- 9. FLUJO DE AÑADIR / EDITAR LIBRO ----------
+    function populateShelfSelect(selectEl, selectedIdx = 0) {
+      selectEl.innerHTML = '';
+      const total = state.layoutMode === 'cubes' ? Math.max(state.shelvesCount * 2, 4) : state.shelvesCount;
+      const labelWord = state.layoutMode === 'cubes' ? 'Casilla' : 'Balda';
+      for (let i = 0; i < total; i++) {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = `${labelWord} ${i + 1}`;
+        if (i === selectedIdx) opt.selected = true;
+        selectEl.appendChild(opt);
+      }
+    }
+
+    function syncAddFormButtons() {
+      document.querySelectorAll('.orient-btn').forEach(btn => {
+        const active = btn.dataset.orient === cropState.orientation;
+        btn.className = `orient-btn p-3 rounded-2xl border text-left transition flex items-center gap-3 ${active ? 'bg-ink text-cream border-ink shadow-sm' : 'bg-white text-ink border-black/10'}`;
+      });
+
+      document.getElementById('spine-options').classList.toggle('hidden', cropState.orientation !== 'spine');
+
+      document.querySelectorAll('.thick-btn').forEach(btn => {
+        const active = btn.dataset.thickness === cropState.thickness;
+        btn.className = `thick-btn px-3 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-ink text-cream border-ink' : 'bg-white text-ink border-black/10'}`;
+      });
+
+      document.querySelectorAll('.height-btn').forEach(btn => {
+        const active = btn.dataset.height === cropState.height;
+        btn.className = `height-btn px-3 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-ink text-cream border-ink' : 'bg-white text-ink border-black/10'}`;
+      });
+
+      if (cropState.img) drawCropCanvas();
+    }
+
+    function openAddBookSheet(bookToEdit = null) {
+      editingBookId = bookToEdit ? bookToEdit.id : null;
+      document.getElementById('add-sheet-title').textContent = bookToEdit ? 'Editar libro' : 'Añadir a tu estantería';
+      document.getElementById('pick-photo-label').textContent = bookToEdit ? 'Cambiar foto' : 'Hacer foto o elegir de la galería';
+      document.getElementById('book-file-input').value = '';
+
+      cropState.img = null;
+      cropState.zoom = 1;
+      cropState.rotation = 0;
+      cropState.offsetX = 0;
+      cropState.offsetY = 0;
+      document.getElementById('crop-zoom').value = 1;
+
+      if (bookToEdit) {
+        cropState.orientation = bookToEdit.orientation;
+        cropState.thickness = bookToEdit.thickness || 'medium';
+        cropState.height = bookToEdit.height || 'medium';
+        document.getElementById('input-tilted').checked = !!bookToEdit.tilted;
+        document.getElementById('input-book-title').value = bookToEdit.title || '';
+        document.getElementById('input-book-note').value = bookToEdit.note || '';
+        populateShelfSelect(document.getElementById('input-shelf-select'), bookToEdit.shelfIndex);
+
+        const img = new Image();
+        img.onload = () => {
+          cropState.img = img;
+          document.getElementById('cropper-section').classList.remove('hidden');
+          drawCropCanvas();
+        };
+        img.src = bookToEdit.imageData;
+      } else {
+        cropState.orientation = 'spine';
+        cropState.thickness = 'medium';
+        cropState.height = 'medium';
+        document.getElementById('input-tilted').checked = false;
+        document.getElementById('input-book-title').value = '';
+        document.getElementById('input-book-note').value = '';
+        document.getElementById('cropper-section').classList.add('hidden');
+        populateShelfSelect(document.getElementById('input-shelf-select'), 0);
+      }
+
+      syncAddFormButtons();
+      openSheet('sheet-add');
+    }
+
+    // ---------- 10. DETALLE, REORDENADO Y BORRADO ----------
+    function openBookDetail(bookId) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return;
+      activeDetailBookId = bookId;
+
+      document.getElementById('detail-title').textContent = book.title || 'Sin título';
+      document.getElementById('detail-img').src = book.imageData;
+
+      const noteEl = document.getElementById('detail-note');
+      if (book.note && book.note.trim()) {
+        noteEl.textContent = `“${book.note.trim()}”`;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      populateShelfSelect(document.getElementById('detail-shelf-select'), book.shelfIndex);
+      document.getElementById('delete-confirm-box').classList.add('hidden');
+      openSheet('sheet-detail');
+    }
+
+    async function moveBookInShelf(direction) {
+      const book = state.books.find(b => b.id === activeDetailBookId);
+      if (!book) return;
+      const sameShelfIndices = state.books
+        .map((b, idx) => (b.shelfIndex === book.shelfIndex ? idx : -1))
+        .filter(idx => idx !== -1);
+
+      const currentGlobalIdx = state.books.findIndex(b => b.id === book.id);
+      const posInShelf = sameShelfIndices.indexOf(currentGlobalIdx);
+      const targetPos = posInShelf + direction;
+      if (targetPos < 0 || targetPos >= sameShelfIndices.length) return;
+
+      const targetGlobalIdx = sameShelfIndices[targetPos];
+      [state.books[currentGlobalIdx], state.books[targetGlobalIdx]] =
+        [state.books[targetGlobalIdx], state.books[currentGlobalIdx]];
+
+      await saveStateToDB(state);
+      renderBookshelf();
+      showToast('Posición actualizada');
+    }
+
+    // ---------- 11. PANEL DE ESTILO ----------
+    function renderStyleControls() {
+      const st = state.style;
+
+      // Presets de fondo
+      const presetsEl = document.getElementById('bg-presets');
+      presetsEl.innerHTML = '';
+      BG_PRESETS.forEach(p => {
+        const btn = document.createElement('button');
+        const active = !st.bgImage && st.bgPreset === p.id;
+        btn.className = `flex flex-col items-center gap-1 p-1.5 rounded-xl border transition ${active ? 'border-ink bg-white shadow-sm' : 'border-transparent'}`;
+        btn.innerHTML = `<span class="w-8 h-8 rounded-full border border-black/10 shadow-inner" style="background:${p.color}"></span><span class="text-[10px] font-semibold text-ink/80">${p.name}</span>`;
+        btn.addEventListener('click', async () => {
+          state.style.bgPreset = p.id;
+          state.style.bgImage = null;
+          await saveStateToDB(state);
+          renderStyleControls();
+          renderBookshelf();
+        });
+        presetsEl.appendChild(btn);
+      });
+
+      document.getElementById('btn-remove-bg-photo').classList.toggle('hidden', !st.bgImage);
+      document.getElementById('bg-photo-controls').classList.toggle('hidden', !st.bgImage);
+      document.getElementById('range-bg-blur').value = st.bgBlur;
+      document.getElementById('range-bg-overlay').value = st.bgOverlay;
+
+      // Paleta de baldas
+      const shelfPal = document.getElementById('shelf-palette');
+      shelfPal.innerHTML = '';
+      CURATED_COLORS.forEach(c => {
+        const dot = document.createElement('button');
+        dot.title = c.name;
+        const active = st.shelfColor.toLowerCase() === c.hex.toLowerCase();
+        dot.className = `w-8 h-8 rounded-full border transition ${active ? 'ring-2 ring-ink ring-offset-2 border-black/20' : 'border-black/15'}`;
+        dot.style.backgroundColor = c.hex;
+        dot.addEventListener('click', async () => {
+          state.style.shelfColor = c.hex;
+          await saveStateToDB(state);
+          renderStyleControls();
+          renderBookshelf();
+        });
+        shelfPal.appendChild(dot);
+      });
+      document.getElementById('picker-shelf-color').value = st.shelfColor;
+
+      // Paleta interior de casillas
+      const cellPal = document.getElementById('cell-palette');
+      cellPal.innerHTML = '';
+      CURATED_COLORS.forEach(c => {
+        const dot = document.createElement('button');
+        dot.title = c.name;
+        const active = st.cellColor.toLowerCase() === c.hex.toLowerCase();
+        dot.className = `w-8 h-8 rounded-full border transition ${active ? 'ring-2 ring-ink ring-offset-2 border-black/20' : 'border-black/15'}`;
+        dot.style.backgroundColor = c.hex;
+        dot.addEventListener('click', async () => {
+          state.style.cellColor = c.hex;
+          await saveStateToDB(state);
+          renderStyleControls();
+          renderBookshelf();
+        });
+        cellPal.appendChild(dot);
+      });
+      document.getElementById('picker-cell-color').value = st.cellColor;
+      document.getElementById('range-cell-opacity').value = st.cellOpacity;
+
+      // Patrones
+      const patGrid = document.getElementById('pattern-grid');
+      patGrid.innerHTML = '';
+      PATTERNS.forEach(p => {
+        const active = st.pattern === p.id;
+        const btn = document.createElement('button');
+        btn.className = `p-2.5 rounded-2xl border flex items-center gap-2.5 text-left transition ${active ? 'border-ink bg-white shadow-sm' : 'border-black/10 bg-white/60'}`;
+        btn.innerHTML = `<span class="w-8 h-8 rounded-lg border border-black/10 shrink-0 ${p.cls}" style="background-color:${st.cellColor}"></span><span class="text-xs font-semibold text-ink">${p.name}</span>`;
+        btn.addEventListener('click', async () => {
+          state.style.pattern = p.id;
+          await saveStateToDB(state);
+          renderStyleControls();
+          renderBookshelf();
+        });
+        patGrid.appendChild(btn);
+      });
+    }
+
+    // ---------- 12. COMPRESIÓN DE FOTO DE FONDO ----------
+    function compressBackgroundImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.78));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ---------- 13. EVENTOS E INICIALIZACIÓN ----------
+    function bindEvents() {
+      // Cerrar sheets
+      document.getElementById('sheet-backdrop').addEventListener('click', closeAllSheets);
+      document.querySelectorAll('.btn-close-sheet').forEach(b => b.addEventListener('click', closeAllSheets));
+
+      // Cabecera
+      document.getElementById('btn-toggle-layout').addEventListener('click', async () => {
+        state.layoutMode = state.layoutMode === 'shelves' ? 'cubes' : 'shelves';
+        await saveStateToDB(state);
+        renderBookshelf();
+        showToast(state.layoutMode === 'cubes' ? 'Vista de casillas' : 'Vista de baldas');
+      });
+
+      document.getElementById('btn-open-style').addEventListener('click', () => {
+        renderStyleControls();
+        openSheet('sheet-style');
+      });
+
+      const openSettings = () => {
+        document.getElementById('settings-title-input').value = state.title;
+        openSheet('sheet-settings');
+      };
+      document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+      document.getElementById('btn-edit-title').addEventListener('click', openSettings);
+      document.getElementById('shelf-title').addEventListener('click', openSettings);
+
+      // Añadir balda
+      document.getElementById('btn-add-shelf').addEventListener('click', async () => {
+        state.shelvesCount += 1;
+        await saveStateToDB(state);
+        renderBookshelf();
+        showToast('Nueva balda añadida');
+      });
+
+      // Botón flotante "+"
+      document.getElementById('btn-add-book').addEventListener('click', () => openAddBookSheet(null));
+
+      // Elegir foto del libro
+      document.getElementById('btn-pick-photo').addEventListener('click', () => {
+        document.getElementById('book-file-input').click();
+      });
+
+      document.getElementById('book-file-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            cropState.img = img;
+            cropState.zoom = 1;
+            cropState.rotation = 0;
+            cropState.offsetX = 0;
+            cropState.offsetY = 0;
+            document.getElementById('crop-zoom').value = 1;
+            document.getElementById('cropper-section').classList.remove('hidden');
+            drawCropCanvas();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // Orientación, grosor, altura
+      document.querySelectorAll('.orient-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          cropState.orientation = btn.dataset.orient;
+          cropState.offsetX = 0;
+          cropState.offsetY = 0;
+          syncAddFormButtons();
+        });
+      });
+
+      document.querySelectorAll('.thick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          cropState.thickness = btn.dataset.thickness;
+          syncAddFormButtons();
+        });
+      });
+
+      document.querySelectorAll('.height-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          cropState.height = btn.dataset.height;
+          syncAddFormButtons();
+        });
+      });
+
+      document.getElementById('crop-zoom').addEventListener('input', (e) => {
+        cropState.zoom = parseFloat(e.target.value);
+        drawCropCanvas();
+      });
+
+      document.getElementById('btn-rotate-photo').addEventListener('click', () => {
+        cropState.rotation = (cropState.rotation + 90) % 360;
+        drawCropCanvas();
+      });
+
+      // Guardar libro
+      document.getElementById('btn-save-book').addEventListener('click', async () => {
+        const cropped = exportCroppedImage();
+        if (!cropped) {
+          showToast('Elige primero una foto para tu libro');
+          return;
+        }
+
+        const shelfIndex = parseInt(document.getElementById('input-shelf-select').value, 10) || 0;
+        const title = document.getElementById('input-book-title').value.trim();
+        const note = document.getElementById('input-book-note').value.trim();
+        const tilted = document.getElementById('input-tilted').checked;
+
+        if (editingBookId) {
+          const idx = state.books.findIndex(b => b.id === editingBookId);
+          if (idx !== -1) {
+            state.books[idx] = {
+              ...state.books[idx],
+              shelfIndex,
+              orientation: cropState.orientation,
+              thickness: cropState.thickness,
+              height: cropState.height,
+              tilted,
+              title,
+              note,
+              imageData: cropped,
+              isSample: false
+            };
+          }
+          showToast('Libro actualizado');
+        } else {
+          state.books.push({
+            id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            shelfIndex,
+            orientation: cropState.orientation,
+            thickness: cropState.thickness,
+            height: cropState.height,
+            tilted,
+            title,
+            note,
+            imageData: cropped,
+            isSample: false
+          });
+          showToast('Añadido a tu estantería');
+        }
+
+        await saveStateToDB(state);
+        renderBookshelf();
+        closeAllSheets();
+      });
+
+      // Detalle de libro
+      document.getElementById('btn-move-left').addEventListener('click', () => moveBookInShelf(-1));
+      document.getElementById('btn-move-right').addEventListener('click', () => moveBookInShelf(1));
+
+      document.getElementById('detail-shelf-select').addEventListener('change', async (e) => {
+        const book = state.books.find(b => b.id === activeDetailBookId);
+        if (!book) return;
+        book.shelfIndex = parseInt(e.target.value, 10) || 0;
+        await saveStateToDB(state);
+        renderBookshelf();
+        showToast('Libro movido');
+      });
+
+      document.getElementById('btn-edit-book').addEventListener('click', () => {
+        const book = state.books.find(b => b.id === activeDetailBookId);
+        if (book) openAddBookSheet(book);
+      });
+
+      document.getElementById('btn-delete-book').addEventListener('click', () => {
+        document.getElementById('delete-confirm-box').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-cancel-delete').addEventListener('click', () => {
+        document.getElementById('delete-confirm-box').classList.add('hidden');
+      });
+
+      document.getElementById('btn-confirm-delete').addEventListener('click', async () => {
+        state.books = state.books.filter(b => b.id !== activeDetailBookId);
+        await saveStateToDB(state);
+        renderBookshelf();
+        closeAllSheets();
+        showToast('Libro eliminado');
+      });
+
+      // Panel Estilo: foto de fondo y controles
+      document.getElementById('btn-upload-bg').addEventListener('click', () => {
+        document.getElementById('bg-file-input').click();
+      });
+
+      document.getElementById('bg-file-input').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          state.style.bgImage = await compressBackgroundImage(file);
+          await saveStateToDB(state);
+          renderStyleControls();
+          renderBookshelf();
+          showToast('Fondo actualizado');
+        } catch (err) {
+          showToast('No se pudo cargar la imagen');
+        }
+      });
+
+      document.getElementById('btn-remove-bg-photo').addEventListener('click', async () => {
+        state.style.bgImage = null;
+        await saveStateToDB(state);
+        renderStyleControls();
+        renderBookshelf();
+        showToast('Foto de fondo quitada');
+      });
+
+      document.getElementById('range-bg-blur').addEventListener('input', async (e) => {
+        state.style.bgBlur = parseInt(e.target.value, 10);
+        applyStyle();
+        await saveStateToDB(state);
+      });
+
+      document.getElementById('range-bg-overlay').addEventListener('input', async (e) => {
+        state.style.bgOverlay = parseFloat(e.target.value);
+        applyStyle();
+        await saveStateToDB(state);
+      });
+
+      document.getElementById('picker-shelf-color').addEventListener('input', async (e) => {
+        state.style.shelfColor = e.target.value;
+        renderBookshelf();
+        await saveStateToDB(state);
+      });
+
+      document.getElementById('picker-cell-color').addEventListener('input', async (e) => {
+        state.style.cellColor = e.target.value;
+        renderBookshelf();
+        await saveStateToDB(state);
+      });
+
+      document.getElementById('range-cell-opacity').addEventListener('input', async (e) => {
+        state.style.cellOpacity = parseFloat(e.target.value);
+        renderBookshelf();
+        await saveStateToDB(state);
+      });
+
+      // Ajustes
+      document.getElementById('btn-save-title').addEventListener('click', async () => {
+        const val = document.getElementById('settings-title-input').value.trim();
+        state.title = val || 'Mi Estantería';
+        await saveStateToDB(state);
+        renderBookshelf();
+        closeAllSheets();
+        showToast('Nombre guardado');
+      });
+
+      document.getElementById('btn-clear-samples').addEventListener('click', async () => {
+        state.books = state.books.filter(b => !b.isSample);
+        await saveStateToDB(state);
+        renderBookshelf();
+        closeAllSheets();
+        showToast('Libros de ejemplo eliminados');
+      });
+
+      // Exportar / Importar copia de seguridad
+      document.getElementById('btn-export-backup').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mi-estanteria-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Copia de seguridad descargada');
+      });
+
+      document.getElementById('btn-import-backup').addEventListener('click', () => {
+        document.getElementById('backup-file-input').click();
+      });
+
+      document.getElementById('backup-file-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !Array.isArray(parsed.books) || !parsed.style) {
+              throw new Error('Formato inválido');
+            }
+            state = parsed;
+            await saveStateToDB(state);
+            renderBookshelf();
+            closeAllSheets();
+            showToast('Biblioteca restaurada');
+          } catch (err) {
+            showToast('Archivo de copia no válido');
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    async function initApp() {
+      const saved = await loadStateFromDB();
+      state = saved || buildInitialState();
+      if (!saved) await saveStateToDB(state);
+
+      setupCropperEvents();
+      bindEvents();
+      renderBookshelf();
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
